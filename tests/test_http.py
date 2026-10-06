@@ -1,4 +1,5 @@
 import asyncio
+
 import pytest
 from aiohttp import web
 
@@ -41,7 +42,7 @@ async def test_http_retry_5xx() -> None:
 
 
 @pytest.mark.asyncio
-async def test_token_bucket_with_fake_clock():
+async def test_token_bucket_with_fake_clock() -> None:
     from utils.clock import FakeClock
     from utils.ratelimit import TokenBucket
 
