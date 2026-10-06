@@ -1,0 +1,11 @@
+.env
+*.db
+*.db-wal
+*.db-shm
+logs/
+.venv/
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+reviews/*.jsonl

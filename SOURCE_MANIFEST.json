@@ -1,0 +1,75 @@
+{
+  "status": "authored_specification_complete_implementation_not_started",
+  "authorship": "Original v2 fragment plus user-requested authored continuation; not recovered missing original text.",
+  "sources": [
+    {
+      "original": "/Users/johan/Documents/moneybot/AEGIS_BUILD_PROMPT.md",
+      "copy": "sources/ORIGINAL_SPEC.md",
+      "sha256": "8373e6352b222aecd17573a97a28977d60c3b2fca0ff6433f37af122dee943c1",
+      "byte_identical": true
+    },
+    {
+      "original": "/Users/johan/.hermes/composer-pastes/pasted_content_2026-10-06_21-16-21-381_47bbbe.txt",
+      "copy": "LIGHT_SPEC.txt",
+      "sha256": "896e9ec6361c00a69ce44378ee1a899a7944022b9981d36de3f5d3d04f0dd89a"
+    }
+  ],
+  "continuation": "/Users/johan/Documents/moneybot/AEGIS_SECTIONS_7_TO_15.md",
+  "completed_document": "/Users/johan/Documents/moneybot/AEGIS_BUILD_PROMPT_COMPLETED.md",
+  "canonical_spec": "SPEC.md",
+  "canonical_sha256": "e0beb840ccccf329b890c4d21cd335e0bcef74d3feca4b998ee7d938f7981c49",
+  "unique_combined_markers": 140,
+  "sections": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "milestones": [
+    "M0",
+    "M1",
+    "M2",
+    "M3",
+    "M4",
+    "M5",
+    "M6",
+    "M7",
+    "M8",
+    "M9",
+    "M10",
+    "M11",
+    "M12",
+    "M13",
+    "M14"
+  ],
+  "gates": [
+    "G0",
+    "G1",
+    "G2",
+    "G3",
+    "G4",
+    "G5",
+    "G6",
+    "G7",
+    "G8",
+    "G9",
+    "G10",
+    "G11"
+  ],
+  "production_code_written": false,
+  "application_tests_run": false,
+  "mainnet_broadcasts": false,
+  "real_wallets_accessed": false
+}

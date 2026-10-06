@@ -1,0 +1,194 @@
+Read-only independent review of a newly authored PROJECT AEGIS specification continuation. This is NOT code review or build certification. No tools or file edits are necessary: the full focused review packet is below. Do not ask questions. Return <=650 words with only material contradictions, unsafe underspecification, impossible acceptance criteria, or missing producer/consumer contracts. Give exact section/marker and a concise correction. Clearly distinguish a proven contradiction from a preference. Do not assume guarantees of profitability or no loss. The supplied original has Python async, paper by default, strict single position, 1000 USD paper bankroll, 1.5% ticket, 10 USD minimum, 0.6 no-social multiplier; stop 15%, +20% raises stop to +2%, +40% activates 15% trail, +100% sells half; moonbag trail20%. Mainnet broadcasts are forbidden during build. Build completion is offline-tested code, not LIVE_READY.
+
+Focus: double execution, partial fills, fees, crash recovery, protective exits, and whether stated interfaces can enforce the ordering.
+
+## 8. SIZING, PREFLIGHT, TRANSACTIONS AND EXECUTION
+
+### 8.1 Bankroll and ticket sizing
+
+- `[[E-BANKROLL]]` Define bankroll as available cash/native/stable balances plus conservatively marked managed inventory, less outstanding liabilities and costs not already deducted. Avoid counting the same native balance through two price feeds. For paper mode, persist exact Decimal cash in `system_state`; initialize from `paper.starting_bankroll_usd` once, never on every restart. Store snapshots every `snapshot_interval_seconds` and on trade close. While flat, missing/stale native-USD conversion or unknown balances blocks entry. While exposed, stale marks do not disable protective exits.
+- `[[E-SIZING]]` Start with bankroll * `position_size_pct_of_bankroll` / 100. Cap by `max_position_usd`, liquidity * `max_pool_fraction`, and genuinely spendable funds after `native_reserve_usd` plus maximum anticipated entry/exit network costs. Apply the no-social multiplier after caps. Round DOWN to valid base units. If the result is below `min_position_usd`, stand down; never round up or waive the social penalty. The reserve must remain in the gas-paying native asset, not merely an equivalent illiquid token balance.
+- `[[E-COST]]` Obtain both entry and reverse-route estimates. Project round-trip cost as quote-implied price impact/spread, LP/transfer fees not already embedded, and explicit gas/priority/tip/approval costs, expressed as a percentage of entry notional. Use `assumed_lp_fee_pct` only where a verified supported pool does not expose its fee and no equivalent fee is already included. Unknown fee semantics blocks entry. Enforce `max_round_trip_cost_pct` against adverse executable bounds, not only an optimistic mid-price estimate. Slippage settings are maximum tolerances: tighten entry tolerance below its configured cap when necessary to fit the cost budget; if no positive executable budget exists, skip. Never add an embedded fee a second time.
+
+### 8.2 Preflight and reservation
+
+- `[[E-PREFLIGHT]]` Immediately before reserving, refresh price/liquidity, sellability, route/chain identity, balance, fee estimates and relevant mutable security state. Quotes expire after `execution.quote_max_age_seconds`. Reject if absolute price movement > `preflight.max_price_move_pct`, price impact > `max_price_impact_pct`, or liquidity drop > `max_liquidity_drop_pct`. Equality is allowed. Old evidence is not refreshed by changing its timestamp. Failures caused by unavailable checks are transient; a changed dangerous token receives its actual security reason.
+- `[[E-RESERVE]]` `Book.try_reserve_position()` creates id=1 in ENTERING with a unique `position_key`, planned exposure and entry evidence. It atomically rechecks persisted halt/freeze/mode/unresolved-intent state. A competing reservation loses cleanly. An in-memory lock is additional coordination, never a substitute for SQLite constraints. No signing/sending occurs without a won reservation and a durable BUY intent.
+- `[[E-INTENT]]` Record CREATED intent and position association before signing. After signing, persist the locally derived signature/hash and a fingerprint of the signed payload BEFORE first submission. Only then may submission occur. On timeout after submission, retain SUBMITTED/unknown status and the lock. Do not presume failure, clear the row, release funds, or submit a new economically equivalent order with a different hash until reconciliation proves the first cannot execute.
+- `[[E-IDEMPOTENCY]]` A fill is applied once, keyed by durable intent id; exact raw quantity and Decimal cash/fees are authoritative. Intent confirmation, fill insertion, position/cash update and event insertion occur in one write transaction. Resubmitting identical signed bytes may be safe only while the chain's transaction identity is unchanged. Multiple send attempts must never become multiple accounting fills.
+
+### 8.3 Executor contract and paper mode
+
+- `[[E-EXECUTOR]]` Both `PaperExecutor` and `LiveExecutor` implement §11. Orchestration and risk logic are identical across modes. Adapter results distinguish NOT_SUBMITTED, SUBMITTED_UNKNOWN, CONFIRMED and FAILED_FINAL. A transport exception is not final chain failure. Confirmed fills come from transaction metadata/balance deltas, not quoted quantities.
+- `[[E-PAPER]]` BUY fill price = reference * (1 + `paper.simulated_slippage_pct`/100); SELL fill price = reference * (1 - that fraction). Floor quantities to actual decimals. Gross `usd_value` is quantity * fill price; slippage is embedded, not also booked as a fee. Include LP/transfer/network costs exactly once according to quote provenance; `simulate_network_costs=false` removes only explicit network costs, not slippage. When true, use deterministic fee estimates supplied by the same quote interface; missing costs block entry. Mark every fill/event/trade and alert PAPER. Stable synthetic tx identity derives from intent id. Paper code cannot invoke a broadcast transport or instantiate a signer.
+- `[[E-ACCOUNTING]]` Partial sells accumulate actual gross proceeds and explicit fees. Closed-trade PnL = total sell proceeds - actual entry notional - all separately charged fees. Weighted exit price = total gross sell proceeds / total tokens sold. `size_usd` is actual entry notional, not planned ticket. Account for raw-unit dust explicitly; do not erase unsold tokens to make a close balance. Original REAL columns are reporting projections; exact fill values/Decimal cash remain authoritative (§12).
+
+### 8.4 Solana / Jupiter / Jito
+
+- `[[E-SOL-QUOTE]]` Fetch current native-USD price, mint decimals and Jupiter entry/reverse quotes via configured API URL/key. Enforce input/output mint, amount, minimum output, price-impact and allowed-route identity. Use only supported, tested API schemas. The legacy default URL is not proof of present availability; online selfcheck must discover incompatibility without silently changing endpoints. A missing route blocks entry.
+- `[[E-SOL-SIGN]]` Deserialize the versioned transaction with `solders`. Verify signer identities, payer, input/output accounts, permitted programs, recent blockhash validity, compute/priority settings, tip recipient and transfers before signing. Reject unrelated transfers, authority changes, token approvals or unknown instructions. Validate all address lookup table resolutions. Never sign an opaque transaction merely because it came from an aggregator. Verify actual SDK signatures in the installed dependency versions.
+- `[[E-SOL-FEES]]` Derive priority fees from a real RPC estimate at configured percentile; cap actual lamport expense at `max_lamports`. Use a Jito tip between configured min/max, included in cost/reserve calculations, to a currently verified tip account. Missing trustworthy priority/tip information fails entry. Test lamports versus micro-lamports-per-compute-unit conversions and total expense caps.
+- `[[E-SOL-PRIVATE]]` Entries use Jito private submission only; no silent public entry fallback. Track the transaction signature AND bundle id; bundle acceptance is not confirmation. Require configured commitment and validate transaction meta.err plus actual balance deltas. Private routing mitigates exposure; it does not guarantee sandwich immunity or inclusion.
+- `[[E-SOL-RETRIES]]` Use `confirm_timeout_seconds` for entry, `emergency_confirm_timeout_seconds` for urgent exit and `max_entry_attempts` only for definitively failed/non-submitted entries. Timeout after sending is ambiguous and goes to reconciliation. For exits, use the configured slippage ladder and private routing first. Public fallback is allowed only on exits, only when configured, and only after `public_fallback_after_failures` definitively failed/non-submitted private attempts; never while an earlier signature might still execute. Never exceed the ladder maximum or silently set zero minimum output.
+
+### 8.5 EVM / supported V2 routers
+
+- `[[E-EVM-VERIFY]]` Use Web3 v7 `AsyncWeb3`/`AsyncHTTPProvider`; inject `ExtraDataToPOAMiddleware` for BSC. Verify chain id, deployed bytecode, router.WETH(), router.factory(), pair membership and wrapped-native address against config through read-only calls. Format validation precedes lookup; checksum conversion happens only at the RPC boundary. Mismatch disables entries on that network.
+- `[[E-EVM-PRIVATE]]` Live EVM entries require a configured private RPC with a documented privacy/relay capability check. An ordinary public URL copied into `private_rpc_url` is not evidence of privacy. If no verified private route exists, disable EVM entries without stopping Solana or paper tests. Public fallback is exit-only and follows explicit EVM settings in §12.
+- `[[E-EVM-TX]]` Build the exact supported router call with input amount, path, recipient, nonzero min-out, chain id and deadline = verified latest block timestamp + `deadline_seconds`. Enforce `entry_slippage_bps` as an upper bound. Use bounded allowance for the intended router/amount; never unlimited approval. An approval is a separate durable intent, with its gas and confirmation accounted for; a BUY reservation remains held until approval/swap outcome is resolved. Read-only simulation precedes broadcast in runtime live mode; build tests use fakes.
+- `[[E-EVM-NONCE]]` Serialize wallet nonces per network and reconcile pending nonce state. Persist signed tx hash before send. A stuck transaction may be replaced at the SAME nonce with identical economic intent and a fee increase of `stuck_tx_fee_bump_pct`, bounded by `max_replacements` and native reserve. Store the replacement hash chain in intent detail. Never treat both replaced and replacement receipts as separate fills. A timeout at `receipt_timeout_seconds` is unknown, not failed. Entry replacement cannot increase exposure or bypass cost caps.
+- `[[E-EVM-EXIT]]` Use the configured exit ladder and actual raw token balance. Account for fee-on-transfer output through receipts/balance deltas; router support must be explicit. Gas estimation, receipt status and block inclusion must be checked. Exit attempts preserve the managed position until confirmed liquidation; alert/freeze new entries on exhausted routing rather than deleting the position.
+
+---
+
+## 9. PRICE FEED AND DETERMINISTIC RISK ENGINE
+
+### 9.1 Price and exposure evidence
+
+- `[[R-PRICE]]` `PriceFeed` returns a `PriceMark` containing source timestamp, retrieval timestamp, price, liquidity, native-USD conversion, and executable sell estimate when available. Prefer same-pool quotes/verified chain reserves, with independent secondary observation where available. Unknown or conflicting data is not silently averaged. Price is finite and positive; timestamps are genuine provider/block timestamps, not rewritten to now.
+- `[[R-STALE]]` A mark older than `risk.max_price_age_seconds` is unusable for raising stops, computing profits or entering. Retain the last confirmed stop. Start/continue a blind interval from the last valid mark. At `blind_exit_after_seconds` without a valid mark, attempt a full protective exit using bounded route quotes; reset the blind interval only after valid evidence returns. If all routes fail, retain exposure, keep retrying under bounded cadence, alert, and freeze entries. Never fabricate a successful exit.
+- `[[R-HEARTBEAT]]` Risk evaluation runs every `risk.heartbeat_seconds` while exposure/reservation exists, independent of scanner, alert queue and LLM work. The original “5-minute” title is superseded: this is a 5-second heartbeat, not a five-minute schedule. An overrun causes an immediate next evaluation, not parallel duplicate ticks.
+
+### 9.2 State machine (ordered evaluation)
+
+- `[[R-ORDER]]` Each tick first reconciles pending intents. Next: emergency security/liquidity failure or blind exit; existing stop breach; time stop; TP2; then peak/stop ratchets. This order prevents a take-profit branch from hiding an emergency exit. Never initiate a second sell while an earlier sell is unresolved.
+- `[[R-INITIAL]]` After confirmed BUY, initial stop = actual entry price * (1 - `initial_stop_pct`/100), peak = actual entry price, stage RUNNING. This is a trigger price, not a guaranteed maximum loss.
+- `[[R-BREAKEVEN]]` At gain >= `breakeven_trigger_pct`, raise the stop to at least entry * (1 + `breakeven_stop_pct`/100), stage TP1_HIT. This is a gross-price rule; do not label it net breakeven unless actual costs prove that claim.
+- `[[R-TRAIL]]` At gain >= `trail_trigger_pct`, and thereafter once activated, stop candidate = persisted peak * (1 - `trail_pct`/100). Peak and trailing stop never decrease. Update peak before calculating a new candidate. A subsequent price drop below the activation threshold does not deactivate the trail.
+- `[[R-TP2]]` At gain >= `tp2_trigger_pct`, sell exactly `tp2_sell_fraction` of INITIAL CONFIRMED raw tokens, rounded down and capped by remaining holdings. It is a one-time action per position, not half of whatever remains on each tick. Transition current stage -> EXITING with CAS and persist a PARTIAL_TP intent. Mark `tp2_completed` and stage TP2_HIT only after cumulative confirmed raw fills reach the persisted TP2 target. If filled quantity is short, account for it, retain EXITING, and submit only the remaining target through a child intent after the prior attempt is definitively settled. Do not create a fresh full-sized TP. A full emergency exit can supersede the remaining partial target only after pending sells reconcile. Restart may not duplicate the partial sell.
+- `[[R-MOONBAG]]` After confirmed TP2, compute the moonbag candidate = peak * (1 - `moonbag_trail_pct`/100). Actual stop = max(previous stop, candidate). Thus the nominal wider moonbag percentage NEVER loosens an already tighter stop. Record this deliberate capital-protective reconciliation in DECISIONS.md.
+- `[[R-STOP]]` Exit all remaining managed tokens when executable/valid mark price <= persisted stop. Trigger on equality. A crash/restart, lower peak observation or TP state change must not lower the stop.
+- `[[R-TIME]]` Full exit when holding time is strictly greater than `time_stop_minutes` and return is inside the inclusive +/- `time_stop_band_pct` band. Time is measured from confirmed opening timestamp; use injected clock.
+- `[[R-LIQUIDITY]]` Full protective exit when verified current liquidity has fallen by at least `liquidity_collapse_pct` from entry liquidity, or a completed security refresh reveals new fatal restrictions. Missing liquidity is a blind-data condition, not a fabricated zero-dollar pool. Successful dangerous evidence may request immediate exit without waiting for the blind timer.
+
+### 9.3 Sell coordination and atomic close
+
+- `[[R-CAS]]` All stage transitions include position_key, expected stage and expected version. Persist EXITING and intent atomically before sending. A losing CAS does not sell. Definitively failed/non-submitted partial sells may restore the prior stage via CAS; ambiguous sells stay pending. Preserve stop/peak and the intended economic quantity across every transition.
+- `[[R-CLOSE]]` On confirmed full liquidation, `close_position()` in one transaction applies any unapplied final fill, writes the weighted trade, deletes the active row, records the exit event, updates exact cash/loss counter/halt state, writes bankroll snapshot, and applies the exit bench. Replaying the same intent produces no duplicate trade or loss count. Zero/negative net PnL uses `exit_loss` permanent; positive uses `exit_profit` medium, unless a known permanent token-fault reason already implies a longer bench. Never shorten an existing bench.
+- `[[R-DUST]]` A remaining positive raw balance is exposure, not zero. Keep it managed or freeze entries with a documented untradeable-dust state; do not claim a full liquidation while omitting it. Only a verified zero raw balance, or fully evidenced irreversible token destruction, permits final close.
+
+---
+
+## 10. RECOVERY, CIRCUIT BREAKERS, ALERTS AND SUPERVISION
+
+### 10.1 Fault taxonomy and breakers
+
+- `[[C-TRANSIENT]]` Implement `F-TRANSIENT` with counters keyed by `(network,address)`. Count at most one transient failure per evaluated token per cycle, regardless of failing stage. A cycle completing all required checks resets that token's consecutive counter; a skipped/benched/not-observed token does not count as success. At `runtime.transient_failure_bench_count` consecutive failures apply one floating `data_unavailable` bench and clear its counter. Infrastructure failure never becomes a honeypot/rug allegation.
+- `[[C-LOSS-HALT]]` Increment persisted consecutive losses once per closed trade with negative net PnL; nonnegative PnL resets the streak. On reaching `risk.circuit_breaker.consecutive_losses`, set halt_until to at least now + `halt_seconds` atomically with close. The streak remains persisted, but after a halt expires reset it before allowing new entries, in a transaction. Existing exposure and protective exits remain managed throughout.
+- `[[C-DRAWDOWN]]` Compute drawdown from the maximum trustworthy bankroll snapshot within the last `drawdown_window_seconds` to current trustworthy bankroll: `(peak-current)/peak * 100`; do not divide by zero. Freeze NEW entries when drawdown >= `drawdown_pct`, persist reason/time and alert. A window without trustworthy history is insufficient for entry until a baseline exists; unexplained deposits/withdrawals or equity discontinuities require reconciliation rather than being treated as profit. Freeze survives restart and does not time-expire. Missing current marks disables entries and activates risk blind handling, not a fake zero-equity calculation.
+- `[[C-EXIT-PRIORITY]]` Every halt, freeze, mode error, provider outage and shutdown blocks new exposure but MUST NOT block an already required protective exit. “Freeze execution” means freeze entries, not liquidation. A signer/transport outage can make exit impossible; retain the truthful state and emergency alert instead of claiming fail-open guarantees execution.
+
+### 10.2 Startup, crash recovery and mode isolation
+
+- `[[C-RECONCILE]]` Before enabling scanner, initialize/version the database and reconcile every ENTERING/EXITING row and CREATED/SUBMITTED intent. Paper recovery replays committed deterministic intent/fill evidence without rebroadcasting. Live recovery queries signatures/receipts, validity/nonce state and the dedicated wallet's managed-asset balances through read-only calls. Match confirmed outcomes to exact fill evidence; atomically apply missing fills once. A hash not yet found is not proof it failed. Solana expiry requires confirmed blockhash expiry plus status checks; EVM replacement/nonce outcomes require receipt/nonce evidence. Uncertain outcome freezes new entries and keeps reconciliation/risk monitoring alive.
+- `[[C-UNMANAGED]]` Scope wallet reconciliation to the declared dedicated trading wallet and known managed intents/assets. Unexpected balance changes freeze entries and produce a discrepancy report. Do not automatically liquidate unrelated user assets or unsolicited airdrops. No production wallet is inspected during build tests.
+- `[[C-MODE]]` Persist database mode on first initialization. Never mix paper and live fills, snapshots or active positions in one database. A mode mismatch fails startup without mutation; require a distinct database path. Interrupted live state may not be reopened as paper to bypass recovery.
+- `[[C-LIVE-VALIDATE]]` Resolve the dual opt-in before credential validation: absent/incomplete opt-in forces paper with a scrubbed warning, per `C-LIVE-OPTIN`. After effective mode is known, fully opted-in live requires valid credentials and verified network capability for every enabled live network. Invalid config fails with one aggregated, redacted error. Build/test CLI always injects empty/throwaway environment and cannot load a real .env.
+
+### 10.3 Telegram observability
+
+- `[[A-QUEUE]]` Use an `asyncio.Queue` bounded by `alerts.telegram.queue_size` and a separate sender task. Scanner/risk/database transactions never await Telegram delivery. On saturation, coalesce/drop obsolete trailing updates first; emergency events get a bounded priority path and are also written to the local structured log. No finite queue guarantees remote delivery. Failures update delivery-health counters without stalling risk exits.
+- `[[A-CARDS]]` Send escaped HTML cards for candidate selection, confirmed BUY, stop ratchet, confirmed partial/final SELL, circuit/reconciliation faults and shutdown. Include network/address, PAPER/LIVE, composite components, size, actual filled amounts, stop, holding time, net PnL and trustworthy bankroll as applicable. Use configured chain explorer templates; never render untrusted ticker/name as HTML. A submitted transaction is labeled pending, never bought/sold before confirmation.
+- `[[A-RATE]]` Apply Telegram rate limit and shared retry logic; respect Retry-After without blocking risk. Limit trailing updates to at most one per `trailing_update_min_interval_seconds` per position, while retaining the newest stop for the next update. Missing token/chat disables remote sending with an explicit health status; do not fail paper/offline operation or invent delivery receipts.
+
+### 10.4 Supervisor and shutdown
+
+- `[[C-SUPERVISOR]]` Start scanner, risk, alert sender, snapshotter, housekeeping and watchdog as supervised tasks. Isolate scanner failures from risk management. Unexpected risk-task termination freezes entries and raises an emergency; restart only after reconciling pending work. Cancellation is propagated, not swallowed by broad exception handlers. Shared HTTP session and database connections are created once and closed once.
+- `[[C-WATCHDOG]]` Record task heartbeats with injected monotonic time. If exposed risk management has not completed/progressed within `runtime.watchdog_stale_seconds`, freeze entries and alert; a supervised replacement must acquire/reconcile the same durable sell lock. Never start a second blind seller against unresolved work.
+- `[[C-HOUSEKEEPING]]` Purge expired benches hourly using `housekeeping_interval_seconds`; retain trade, fill and intent audit records. Snapshot on the configured interval; log health including queue depth, transient counts and unresolved intents. Do not delete journal/history to hide failures.
+- `[[C-SHUTDOWN]]` SIGINT/SIGTERM stops discovery and prevents new reservations. If exposed and `runtime.exit_on_shutdown` is true, attempt a bounded protective exit; keep submitted intents durable. Drain bounded alert work and close resources within `shutdown_grace_seconds`. If confirmation cannot finish, report unresolved exposure, preserve DB state and exit nonzero. Shutdown is not evidence of liquidation. Re-entry after restart waits for reconciliation.
+
+---
+
+## 11. FROZEN INTERFACE CONTRACT
+
+Freeze this contract in M0 before delegating implementation. Changes require updating this section, consumer/producer tests and DECISIONS.md together; no worker silently invents a competing signature. Contract code belongs in `models/contracts.py` and `models/interfaces.py`; implementations stay in the layout's owning modules. Async methods below are explicitly labeled. Use absolute imports.
+
+### 11.1 Shared result and value types
+
+All Pydantic value objects forbid extras/non-finite values. Every stage/operation result carries `transient: bool`; immutable payload/value models such as Position, Quote or Trade are not “results” and do not gain meaningless transient flags.
+
+| Type | Required contract |
+|---|---|
+| `CheckResult` | `passed: bool`, `reason: Reason|None`, `transient: bool`, `metrics: dict[str, JsonValue]`; success has no reason and transient=false |
+| `SecurityResult` | `check: CheckResult`, `token: NormalizedToken|None`, `evidence: SecurityEvidence|None`, `transient: bool` consistent with check |
+| `SocialResult` | `check`, `profile: SocialProfile|None`, `verified: bool`, `transient`; unverified/no-social can pass |
+| `JudgeResult` | `check`, `verdict: JudgeVerdict|None`, `transient`; no passed result without valid verdict |
+| `Candidate` | `token`, `social: SocialProfile|None`, `social_verified`, `verdict`, `momentum_score`, `safety_score`, `social_score`, `composite`, `evidence_ts` |
+| `Quote` | network/address/side, `input_raw`, `output_raw`, decimals, `min_output_raw`, source/reference prices, price-impact percent, separate network/embedded-fee evidence, slippage bps, source timestamp, expiry, route identity, unsigned payload where applicable |
+| `PriceMark` | price/liquidity/native-USD as optional validated values, source timestamp, fetched timestamp, source, executable sell estimate optional; missing fields are explicit |
+| `MarketResult` | `mark: PriceMark|None`, `quote: Quote|None`, `reason`, `transient`; unavailable market data never returns a fictional mark |
+| `ExecutionRequest` | `intent_id`, `position_key`, network/address, BUY/SELL/APPROVE side, raw quantity, approved quote, emergency flag, expected stage/version |
+| `ExecutionResult` | status (`NOT_SUBMITTED`, `SUBMITTED_UNKNOWN`, `CONFIRMED`, `FAILED_FINAL`), `fill: Fill|None`, signature/hash, reason, `transient`; only CONFIRMED can carry an applied-eligible Fill |
+| `ReconcileResult` | same outcome vocabulary, authoritative chain evidence, optional fill, `transient`; uncertainty remains explicit |
+| `ScanResult` | selected candidate optional, entered flag, counts/decision summary, `transient`; empty healthy scan differs from unavailable sources |
+| `ReservationRequest` | candidate, planned notional/raw amount, peak/stop initialization, mode, unique position_key, current circuit baseline |
+| `SellPlan` | reason, target raw quantity, partial/full, prior stage, target stage, position_key/version |
+
+`Reason` uses the exhaustive bench map only for token-rejection reasons. Operational reasons (shutdown, stale_price, ambiguous_submission, route_unavailable) are a separate enum and must never be passed accidentally to `bench_token`. `Position`/`Fill` gain the exact-quantity and recovery fields in §12; keep all original required fields.
+
+### 11.2 Public methods
+
+```text
+Clock.now() -> int                         # UTC epoch seconds
+Clock.monotonic() -> float
+async Clock.sleep(seconds: float) -> None
+FakeClock.advance(seconds: float) -> None  # resolves due sleepers; sleep itself does not auto-advance
+
+Config.load(path: Path, env: Mapping[str,str] | None = None) -> Settings
+normalize_address(network: Network | str, address: str) -> str
+async HttpClient.request_json(provider: str, method: str, url: str,
+                              *, params=None, body=None, headers=None) -> JsonValue
+
+async Database.init() -> None
+async Database.close() -> None
+Database.transaction() -> AsyncContextManager[aiosqlite.Connection]
+async Database.fetch_one(sql: str, params: Sequence[SqlValue]) -> Row | None
+async Database.fetch_all(sql: str, params: Sequence[SqlValue]) -> list[Row]
+
+async Book.has_active_position() -> bool
+async Book.get_position() -> Position | None
+async Book.is_benched(address: str, network: Network | None = None) -> bool
+async Book.benched_among(network: Network, addresses: Sequence[str]) -> set[str]
+async Book.bench_token(address: str, ticker: str, network: Network,
+                       reason: Reason, category: BenchTier | None = None) -> None
+async Book.try_reserve_position(request: ReservationRequest) -> bool
+async Book.prepare_intent(request: IntentRequest) -> OrderIntent
+async Book.persist_signed_identity(intent_id: int, signed: SignedIdentity) -> None
+async Book.apply_confirmed_fill(intent_id: int, fill: Fill) -> bool
+async Book.cas_position(position_key: str, expected_stage: Stage,
+                        expected_version: int, changes: PositionUpdate) -> bool
+async Book.close_position(position_key: str, intent_id: int, fill: Fill,
+                          reason: ExitReason, mark: BankrollMark) -> Trade | None
+async Book.journal(entry: CandidateDecision) -> None
+
+async UniverseProvider.discover(network: Network, cycle: int) -> DiscoveryResult
+async UniverseProvider.enrich(raw: RawPool) -> RawPoolResult
+NormalizedToken.from_raw(raw: RawPool, now: int) -> NormalizedToken
+arithmetic_check(token: NormalizedToken, config: Settings) -> CheckResult
+async SecurityChecker.check(token: NormalizedToken, *, refresh: bool=False) -> SecurityResult
+async SocialProvider.inspect(token: NormalizedToken) -> SocialResult
+async Judge.evaluate(token: NormalizedToken, social: SocialResult) -> JudgeResult
+Picker.score(token: NormalizedToken, social: SocialResult, verdict: JudgeVerdict) -> Candidate
+Picker.pick(candidates: Sequence[Candidate]) -> Candidate | None
+
+async PriceFeed.mark(position_or_token: Position | NormalizedToken) -> MarketResult
+async RouteProvider.quote(request: QuoteRequest) -> QuoteResult
+async Executor.execute(request: ExecutionRequest) -> ExecutionResult
+async Executor.reconcile(intent: OrderIntent) -> ReconcileResult
+Sizer.calculate(request: SizingRequest) -> SizingResult
+async RiskEngine.tick() -> RiskTickResult
+async CircuitBreaker.entry_allowed() -> CheckResult
+async CircuitBreaker.evaluate(mark: BankrollMark) -> CheckResult
+AlertSink.enqueue(event: AlertEvent) -> bool
+async Pipeline.scan_once() -> ScanResult
+async Pipeline.enter(candidate: Candidate) -> ExecutionResult
+```
+
+- `[[I-CONTRACT]]` Add precise strict models for the table's nested evidence/request types, not open-ended Any dictionaries in core APIs. JSON payload boundaries may use a recursive JsonValue alias. `DiscoveryResult`, `RawPoolResult`, `QuoteResult`, `SizingResult`, and `RiskTickResult` each carry transient, optional payload and a typed reason; successful values validate the required payload.
+- `[[I-OWNERSHIP]]` Book alone mutates portfolio/intents/bench state. Executor adapters sign/submit/observe but do not update SQLite; orchestration persists signed identity before allowing their submission phase. Implement prepare/sign and submit as separate adapter operations under `Executor.execute` so the pre-send durability ordering is enforceable. No adapter hides an unsolicited send inside `quote()` or `reconcile()`.
+- `[[I-NETWORK-BOUNDARY]]` Inject HTTP/RPC/signer/chain transports. Build-mode tests install a default-deny socket/broadcast guard; only explicit live READ-ONLY tests may allow their documented hosts/methods. Purely checking `is_paper` after a signer has already sent is insufficient.
+- `[[I-FAILURE]]` Typed provider exceptions contain sanitized metadata, not request credentials/full URLs. `NormalizedToken.from_raw()` raises typed normalization failure on required-data errors; pipeline translates it per §7.2. Concurrency cancellation remains distinguishable from token rejection.
+
+---
+

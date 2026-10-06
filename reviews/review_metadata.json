@@ -1,0 +1,66 @@
+[
+  {
+    "task": "gemini-completeness",
+    "provider_requested": "gemini",
+    "model_initialized": "gemini-3.8-flash",
+    "session_id": "20261006_231849_593433",
+    "exit_code": 0,
+    "reported_tokens": {
+      "input": 44976,
+      "output": 1742,
+      "total": 111911,
+      "cache_read": 65193,
+      "cache_write": 0
+    },
+    "duration_ms": 33901,
+    "review_path": "reviews/gemini-completeness.md"
+  },
+  {
+    "task": "openai-consistency",
+    "provider_requested": "openai-api",
+    "model_initialized": "gpt-6-astra",
+    "session_id": "20261006_231849_f18197",
+    "exit_code": 0,
+    "reported_tokens": {
+      "input": 12,
+      "output": 1783,
+      "total": 61175,
+      "cache_read": 37966,
+      "cache_write": 21414
+    },
+    "duration_ms": 52472,
+    "review_path": "reviews/openai-consistency.md"
+  },
+  {
+    "task": "gemini-financial-plan",
+    "provider_requested": "gemini",
+    "model_initialized": "gemini-3.8-flash",
+    "session_id": "20261006_233041_10221f",
+    "exit_code": 0,
+    "reported_tokens": {
+      "input": 10163,
+      "output": 1121,
+      "total": 11284,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 14465,
+    "review_path": "reviews/gemini-financial-plan.md"
+  },
+  {
+    "task": "gemini-contract-plan",
+    "provider_requested": "gemini",
+    "model_initialized": "gemini-3.8-flash",
+    "session_id": "20261006_233041_e6da93",
+    "exit_code": 0,
+    "reported_tokens": {
+      "input": 12534,
+      "output": 1139,
+      "total": 13673,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 13240,
+    "review_path": "reviews/gemini-contract-plan.md"
+  }
+]

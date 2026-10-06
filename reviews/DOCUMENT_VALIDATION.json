@@ -1,0 +1,84 @@
+{
+  "scope": "document structure/source-integrity/config-merge checks only; NOT application gates",
+  "status": "PASS",
+  "checks": [
+    {
+      "check": "original source unchanged",
+      "passed": true
+    },
+    {
+      "check": "original archive byte-identical",
+      "passed": true
+    },
+    {
+      "check": "lighter source byte-identical",
+      "passed": true
+    },
+    {
+      "check": "combined delivery equals canonical spec",
+      "passed": true
+    },
+    {
+      "check": "sections 0 through 15 exactly once",
+      "passed": true
+    },
+    {
+      "check": "continuation sections 7 through 15 exactly once",
+      "passed": true
+    },
+    {
+      "check": "milestones M0 through M14 exactly once",
+      "passed": true
+    },
+    {
+      "check": "gates G0 through G11 exactly once",
+      "passed": true
+    },
+    {
+      "check": "appendices A B C exactly once",
+      "passed": true
+    },
+    {
+      "check": "balanced code fences",
+      "passed": true
+    },
+    {
+      "check": "continuation placeholder removed from complete spec",
+      "passed": true
+    },
+    {
+      "check": "original config and additive config blocks present",
+      "passed": true
+    },
+    {
+      "check": "all original YAML values preserved by recursive merge",
+      "passed": true
+    },
+    {
+      "check": "original rate limits preserved",
+      "passed": true
+    },
+    {
+      "check": "G3 explicitly produces G9 JUnit input",
+      "passed": true
+    },
+    {
+      "check": "all mentioned markers have normative bullet/table/paragraph occurrences",
+      "passed": true
+    },
+    {
+      "check": "traceability inventory equals spec marker set",
+      "passed": true
+    }
+  ],
+  "check_count": 17,
+  "sections": 16,
+  "continuation_sections": 9,
+  "milestones": 15,
+  "gates": 12,
+  "unique_markers": 140,
+  "original_config_leaf_count": 165,
+  "merged_config_leaf_count": 206,
+  "software_gates_run": false,
+  "canonical_sha256": "e0beb840ccccf329b890c4d21cd335e0bcef74d3feca4b998ee7d938f7981c49"
+}

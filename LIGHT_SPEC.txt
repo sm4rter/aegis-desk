@@ -1,0 +1,120 @@
+Markdown# MISSION DIRECTIVE: BUILD PRODUCTION QUANT ON-CHAIN TRADING DESK ("PROJECT AEGIS")
+
+You are an elite quantitative developer and high-frequency systems architect. Your objective is to build a battle-tested, modular, asynchronous Python trading desk engineered for on-chain microcaps and meme liquidity pools (Solana primary; Base and BSC secondary).
+
+The primary directive is: **MAXIMIZE PnL AND PROTECT CAPITAL AT ALL COSTS.**
+Every check, filter, model inference, and execution branch must relentlessly prevent capital destruction (honeypots, rug pulls, dev dumps, MEV sandwiching) and capture explosive upside momentum.
+
+Build the complete codebase from scratch. Do NOT output pseudocode, omissions, or `# TODO` placeholders. Write clean, production-grade, asynchronous Python 3.11+ code with explicit type annotations, comprehensive error handling, exponential backoff with jitter, and strict ACID database operations.
+
+---
+
+## 1. SYSTEM ARCHITECTURE & FILE LAYOUT
+
+The project root must be organized as follows:
+
+```text
+aegis_desk/
+├── .env.example
+├── config.yaml
+├── requirements.txt
+├── main.py                 # Core async event loop and orchestrator
+├── database/
+│   ├── __init__.py
+│   ├── db.py               # SQLite aiosqlite connection pool and schema init
+│   └── book.py             # Position lock, portfolio ledger, and benching engine
+├── models/
+│   ├── __init__.py
+│   └── schemas.py          # Pydantic v2 schemas (RawPool, NormalizedToken, JudgeCard, Trade)
+├── ingestion/
+│   ├── __init__.py
+│   ├── geckoterminal.py    # GeckoTerminal /networks/{net}/new_pools client
+│   ├── dexscreener.py      # DexScreener batch token profile client
+│   └── rpc_client.py       # Solana (Solana-Py/Solders) & EVM Web3.py RPC clients
+├── filters/
+│   ├── __init__.py
+│   ├── arithmetic.py       # Zero-cost quantitative mathematical filters
+│   └── chain_security.py   # Mint/freeze authority, top-holder concentration, honeypot simulation
+├── social/
+│   ├── __init__.py
+│   └── cocoon.py           # Scraping, age verification, bot detection, recycling checks
+├── brain/
+│   ├── __init__.py
+│   └── judge.py            # Ultra-fast structured LLM evaluator (JEV engine)
+├── execution/
+│   ├── __init__.py
+│   ├── jupiter.py          # Solana Jupiter v6 swap aggregator + Jito bundle/tip routing
+│   ├── evm_dex.py          # Uniswap/PancakeSwap Router swap caller with slippage bounds
+│   └── risk_engine.py      # 5-minute trailing stop-loss, take-profit ladder, heartbeat
+└── alerts/
+    ├── __init__.py
+    └── telegram.py         # Async formatted alert dispatcher with action cards
+2. CONFIGURATION & SCHEMA DEFINITIONS2.1 Dependencies (requirements.txt)Enforce explicit versions:Plaintextaiohttp>=3.9.5
+aiosqlite>=0.20.0
+pydantic>=2.7.0
+solana>=0.34.0
+solders>=0.21.0
+web3>=6.19.0
+openai>=1.30.0
+pyyaml>=6.0.1
+tenacity>=8.3.0
+python-dotenv>=1.0.1
+2.2 models/schemas.pyDefine strict Pydantic v2 models:Network: Enum (solana, base, bsc).NormalizedToken:network: Networkaddress: strticker: strname: strpool_address: strcreated_at_ts: intage_minutes: floatliquidity_usd: floatmarket_cap_usd: floatvolume_24h_usd: floatvolume_5m_usd: floatprice_usd: floatprice_change_5m: floatprice_change_1h: floatbuys_1h: intsells_1h: inttx_count_24h: inttop_10_holder_percent: floattop_1_holder_percent: floatmint_authority_renounced: boolfreeze_authority_renounced: boolis_honeypot: boolsocial_handle: Optional[str]SocialProfile:handle: straccount_age_days: intfollowers_count: inttweet_count: inthas_recycled_history: boolis_bot_swarm: booleffort_score: float (0.0 to 10.0)JudgeVerdict:token_address: strconcentration_exit_risk_prob: float (0.0 to 1.0)momentum_already_spent_prob: float (0.0 to 1.0)volume_shape: Literal["crowd", "one_buyer", "fading", "wash"]volume_shape_prob: float (0.0 to 1.0)account_authenticity_score: float (0.0 to 10.0)composite_alpha_score: float (0.0 to 10.0)pass_verdict: boolveto_reason: Optional[str]Position:id: intticker: strtoken_address: strnetwork: stropened_at: intentry_price: floatpeak_price: floatsize_usd: floattokens_held: floattrailing_stop_price: floatstage: Literal["RUNNING", "TP1_HIT", "TP2_HIT"]3. DATABASE & PERSISTENT BENCHING (database/)Schema Specification (database/db.py)Use SQLite via aiosqlite with Write-Ahead Logging (PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;).SQLCREATE TABLE IF NOT EXISTS active_position (
+    id INTEGER PRIMARY KEY CHECK (id = 1), -- Hard enforce max 1 open position
+    ticker TEXT NOT NULL,
+    token_address TEXT NOT NULL UNIQUE,
+    network TEXT NOT NULL,
+    opened_at INTEGER NOT NULL,
+    entry_price REAL NOT NULL,
+    peak_price REAL NOT NULL,
+    size_usd REAL NOT NULL,
+    tokens_held REAL NOT NULL,
+    trailing_stop_price REAL NOT NULL,
+    stage TEXT NOT NULL DEFAULT 'RUNNING'
+);
+
+CREATE TABLE IF NOT EXISTS bench (
+    token_address TEXT PRIMARY KEY,
+    ticker TEXT,
+    network TEXT,
+    reason TEXT NOT NULL,
+    benched_at INTEGER NOT NULL,
+    until_timestamp INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS trade_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    token_address TEXT NOT NULL,
+    ticker TEXT NOT NULL,
+    network TEXT NOT NULL,
+    opened_at INTEGER NOT NULL,
+    closed_at INTEGER NOT NULL,
+    entry_price REAL NOT NULL,
+    exit_price REAL NOT NULL,
+    size_usd REAL NOT NULL,
+    pnl_usd REAL NOT NULL,
+    pnl_percent REAL NOT NULL,
+    exit_reason TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_bench_lookup ON bench (token_address, until_timestamp);
+Benching Engine Rules (database/book.py)Implement is_benched(address: str) -> bool and bench_token(address, ticker, network, reason, category).Enforce exact cooldown tiers:Permanent / Hard Rug Kill (100,000 minutes):"honeypot", "authority_not_renounced", "top_wallet_rug", "dev_dump_history", "sell_tax_detected".Medium / Deception Kill (360 minutes):"recycled_account", "fake_socials", "bot_farm", "wash_trading".Floating / Dynamic Timing Kill (25 minutes):"shape_weak", "momentum_spent", "low_liquidity", "age_out_of_bounds", "llm_reject".Implement the Single-Position Lock:Pythonasync def has_active_position() -> bool:
+    # Query active_position count. If count > 0, return True.
+    # RULE: When True, the scanner bypasses Stage 0-5 completely.
+4. THE 6-STAGE ENGINE SPECIFICATIONSTAGE 0: UNIVERSE SCANNER (ingestion/)Asynchronously query GeckoTerminal API /networks/{network}/new_pools?include=base_token every cycle for Solana (primary), BSC, and Base.Concurrently query DexScreener /token-profiles/latest/v1 and filter for pools created within the last 72 hours.Cross-check every discovered token against database/book.py -> is_benched(address). If benched, discard instantly with zero network or processing overhead.Rate-limit handling: Implement exponential backoff with jitter (initial backoff: 2s, max: 30s, max retries: 4) on HTTP 429.STAGE 1: DATA NORMALIZATION (models/schemas.py)Standardize decimals, raw liquidity balances, volume, and trade counters across all networks.Calculate exact pool age in minutes: (current_utc_ts - pool_creation_ts) / 60.Compute 5-minute, 1-hour, and 24-hour buy/sell imbalances.STAGE 2: ZERO-COST ARITHMETIC & ON-CHAIN SECURITY KILLS (filters/)Implement synchronous arithmetic filters followed by fast RPC lookups. If any check fails, immediately bench the token with the corresponding reason and proceed to the next candidate:Age Threshold: Must be $\ge 15\text{ minutes}$ and $\le 72\text{ hours}$.Liquidity Pool: $\text{Liquidity} \ge \$12,000\text{ USD}$.24h Volume: $\text{Volume}_{24h} \ge \$40,000\text{ USD}$.Market Capitalization: $\$60,000 \le \text{MCap} \le \$8,000,000\text{ USD}$.Activity & Honeypot Signature:$\text{Total Trades}_{24h} \ge 150$.Honeypot check: If $\text{Sells}_{1h} == 0$ and $\text{Buys}_{1h} \ge 20$, DROP and permanently bench (honeypot).Sell ratio check: If $\frac{\text{Sells}_{1h}}{\text{Buys}_{1h} + \text{Sells}_{1h}} < 0.15$ with total trades $> 50$, DROP (sell_side_risk).Solana RPC Security Check (via solana-py / solders using getAccountInfo and getTokenLargestAccounts):mint_authority must be None (renounced).freeze_authority must be None (renounced).Top 1 non-pool holder wallet must hold $< 5.0\%$ of total circulating supply.Top 10 non-pool holder wallets cumulative must hold $< 60.0\%$ of total circulating supply.EVM (Base/BSC) Security Check:Call Honeypot API / GoPlus Security API or simulate an eth_call buy and sell transaction.Buy tax must be $\le 5\%$, Sell tax must be $\le 5\%$.Any blacklist / transfer restriction function in ABI drops the token immediately.STAGE 3: SOCIAL INTELLIGENCE CRAWLER ("THE COCOON") (social/cocoon.py)Extract X/Twitter handles from DexScreener/GeckoTerminal social metadata.If no social link exists: Do NOT discard automatically, but apply a mandatory 40% penalty to the ticket size and enforce higher LLM confidence thresholds.If social account exists:Verify account creation date against pool creation date. If account creation date is $< 48\text{ hours}$ old and has $> 10,000$ followers, flag as "bot_farm" (recycled or bought account).Inspect follower-to-following ratio and historical username mutations if available.Compute effort_score (0.0 to 10.0) based on: custom domain in bio, banner quality, post cadence, and engagement velocity (genuine replies vs spam copypasta).If flagged as recycled or malicious: Bench token for 360 minutes (recycled_account).STAGE 4: SUB-SECOND STRUCTURED LLM JUDGE ("JEV / MEGABRAIN") (brain/judge.py)Route structured payload to a low-latency LLM (Gemini 1.5 Flash or GPT-4o-Mini) using strict JSON schema output (Structured Outputs / Pydantic validation).Set temperature=0.0. Response timeout: $\le 1200\text{ms}$.Format a hyper-condensed, machine-readable prompt (no conversational preamble):PlaintextINPUT_JSON: {
+  "ticker": "...",
+  "mcap": 145000,
+  "liq": 28000,
+  "vol_5m": 8200,
+  "tx_5m": {"buys": 34, "sells": 18},
+  "top_holders": [4.2, 3.8, 2.9, ...],
+  "social": {"age_days": 180, "followers": 3200, "effort": 7.5}
+}
+Evaluate risk and momentum. Respond ONLY with valid JSON conforming to the schema.
+Strict Evaluation Rubric:concentration_exit_risk_prob must be $< 0.55$.momentum_already_spent_prob must be $< 0.60$.volume_shape must be "crowd" with confidence $> 0.55$ (Reject "one_buyer", "fading", or "wash").account_authenticity_score $\ge 1.0$ (if social is present).Overall decision: pass_verdict: True only if ALL 4 criteria pass.If rejected: Bench dynamically for 25 minutes (llm_reject).STAGE 5: PICKER & POSITION GATE (main.py & database/book.py)Gather all candidates passing Stages 0–4 during the cycle.Calculate Composite Score:$$\text{Composite} = (\text{Volume}_{5m} / \text{Liquidity}) \times 0.35 + (1.0 - \text{ConcentrationRisk}) \times 0.35 + \text{SocialEffort} \times 0.30$$If no token scores above threshold ($\text{Composite} \ge 6.5$), STAND DOWN. Output: "NO PRIME SETUP. STANDING DOWN."Pick ONLY the single highest-scoring candidate.Check Position Gate: Ensure active_position table is empty. If an active position exists, discard candidate and resume active trade risk monitoring.STAGE 6: EXECUTION & DYNAMIC RISK ENGINE (execution/)6.1 Position SizingBase size: Fixed fractional (e.g., $1.5\%$ of current total wallet bankroll, capped at a maximum dollar limit).Social penalty: If social_handle is missing or unverified, reduce position size by $40\%$.6.2 Execution (execution/jupiter.py / execution/evm_dex.py)Solana Execution:Request swap quote from Jupiter v6 API (https://quote-api.jup.ag/v6/quote).Enforce strict slippageBps: 200 (2.0%) max.Fetch real-time priority fees (compute unit price) using dynamic RPC estimates.Compile swap transaction and route via Jito Block Engine tip bundle (https://mainnet.block-engine.jito.io) with a 0.001–0.005 SOL tip to ensure private inclusion and complete immunity from sandwich attacks.EVM Execution:Execute via Uniswap V2/PancakeSwap router with strict deadline (block.timestamp + 60) and pre-calculated minimum tokens out based on $2.5\%$ max slippage.Record filled trade into active_position table in SQLite with exact entry_price, size_usd, and trailing_stop_price.6.3 5-Minute Trailing Stop-Loss & Take-Profit Monitor (execution/risk_engine.py)Run an async heartbeat loop every 5 seconds querying current pool price for the held asset:Initial Hard Stop: Set trailing stop at $\text{Entry Price} \times 0.85$ ($-15\%$ max risk).Breakeven Shift: When price touches $+20\%$ from entry, immediately move the trailing stop to $\text{Entry Price} \times 1.02$ (+2% net of fees).Dynamic Trailing Stop Ladder:If gain reaches $+40\%$: Trail stop at $\text{Peak Price} \times 0.85$.If gain reaches $+100\%$: Instantly market-sell $50\%$ of held tokens to secure principal ("moonbag" mode). Shift trailing stop on remaining $50\%$ to $\text{Peak Price} \times 0.80$.Time-Stop Exhaustion: If the trade has been open $> 45\text{ minutes}$ and price is between $-5\%$ and $+5\%$, market exit immediately to prevent capital stagnation.Execution of Exit:Submit swap back to base quote token (USDC/SOL/ETH).Clear active_position table.Write trade record to trade_history.Bench the exited token for 100,000 minutes if exited due to dev dump/loss, or 360 minutes if profit taken, preventing immediate re-entry.5. TELEGRAM OBSERVABILITY & NOTIFICATION ENGINE (alerts/telegram.py)Create clean, high-signal HTML/Markdown formatted notifications for all critical state changes:🎯 CANDIDATE IDENTIFIED: Ticker, address, liquidity, volume, LLM score, sizing.🚀 BUY EXECUTED: Network, entry price, token quantity, tx hash link, stop-loss price.📈 TRAILING STOP UPDATED: Peak price reached, new stop level, current unrealized PnL.💰 TAKE PROFIT / EXIT: Exit reason, holding duration, net PnL ($ and %), updated wallet bankroll.🚨 EMERGENCY ALERT: Uncaught RPC failures, circuit breaker activations, or execution rejections.6. RESILIENCE, CIRCUIT BREAKERS & PAPER-TRADING MODEGlobal Circuit Breaker:If 3 consecutive trades exit at a loss, initiate a system-wide 2-hour hard halt. Notify Telegram.If total wallet bankroll draws down by $\ge 10\%$ in a 24-hour rolling window, freeze all execution permanently until manual operator reset.Paper-Trading Flag (config.yaml):Provide a global PAPER_TRADING: true/false flag.When true, simulate transaction execution (mock fills at current market price plus 1% simulated slippage) and log all position updates directly to desk.db without broadcasting on-chain transactions.7. EXECUTION CONTRACT FOR THE CODING AGENTBegin implementation immediately following this sequence:Generate requirements.txt and config.yaml with all environment variables mapped (SOLANA_RPC_URL, WALLET_PRIVATE_KEY, JUPITER_API_URL, OPENAI_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, PAPER_TRADING).Implement database/db.py and database/book.py with full SQLite schema, ACID transactions, and benching lifecycle.Implement models/schemas.py with complete Pydantic v2 validation.Implement ingestion/ (GeckoTerminal, DexScreener, RPC clients) with retry decorators.Implement filters/arithmetic.py and filters/chain_security.py strictly enforcing the numeric limits.Implement social/cocoon.py with metadata scrapers and recycling heuristic models.Implement brain/judge.py using structured outputs and strict latency guarantees.Implement execution/ (Jupiter swap routing, Jito bundle submission, risk engine trailing loop).Implement alerts/telegram.py.Implement main.py tying the pipeline into an async event-driven loop with signal handlers (SIGINT, SIGTERM) for graceful teardown.Deliver the complete, fully implemented files now.
+***
+
+### What Makes This Specification Uncompromising:
+- **Zero-Ambiguity Guardrails:** Eliminates ambiguous instructions by enforcing explicit numeric boundaries ($\ge \$12,000$ liquidity, top wallet $< 5\%$, age 15m–72h).
+- **Anti-MEV Architecture:** Requires Jito bundle routing on Solana with block tips to guarantee immunity against front-running and sandwich attacks.
+- **Strict Single-Position Lock:** Built at the database constraint level (`id INTEGER PRIMARY KEY CHECK (id = 1)`), making duplicate fills mathematically impossible even during concurrent async polling.
+- **Production Defense:** Enforces typed Pydantic models, SQLite WAL mode, exponential backoff with jitter on 429s, and automatic 2-hour circuit breakers after 3 consecutive stop-outs.

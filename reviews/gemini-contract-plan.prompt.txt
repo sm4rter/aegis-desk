@@ -1,0 +1,346 @@
+Read-only independent review of a newly authored PROJECT AEGIS specification continuation. This is NOT code review or build certification. No tools or file edits are necessary: the full focused review packet is below. Do not ask questions. Return <=650 words with only material contradictions, unsafe underspecification, impossible acceptance criteria, or missing producer/consumer contracts. Give exact section/marker and a concise correction. Clearly distinguish a proven contradiction from a preference. Do not assume guarantees of profitability or no loss. The supplied original has Python async, paper by default, strict single position, 1000 USD paper bankroll, 1.5% ticket, 10 USD minimum, 0.6 no-social multiplier; stop 15%, +20% raises stop to +2%, +40% activates 15% trail, +100% sells half; moonbag trail20%. Mainnet broadcasts are forbidden during build. Build completion is offline-tested code, not LIVE_READY.
+
+Focus: config consumption, test gates, traceability, milestone dependencies, score scaling, and contradictory interface/value contracts. Flag only material build blockers.
+
+### 7.5 Stage 3 — the Cocoon
+
+- `[[S3-HANDLE]]` Accept only validated public X/Twitter profile handles from provider metadata. Reject hostile URL schemes, embedded credentials and paths pretending to be handles. Normalize handles separately from blockchain addresses. Metadata text is untrusted input, never instructions for the agent or judge.
+- `[[S3-PROVIDERS]]` Support `null`, `http_json`, and `public_page` behind one `SocialProvider` interface. `null` performs no network calls and returns unverified social state. `http_json` consumes an explicit, documented JSON schema. `public_page` fetches public pages only, with bounded responses and no login/captcha bypass; it must not infer hidden account age, follower counts or username history from absence. Provider outage is transient; deliberately absent/unconfigured social is not an outage.
+- `[[S3-BOT]]` Flag `bot_farm` when account age is strictly below `bot_farm.max_age_hours` and followers strictly above `min_followers_exclusive`. Compare account creation with pool creation and preserve `created_after_pool`; this fact alone is not proof of fraud.
+- `[[S3-RECYCLED]]` Reject `recycled_account` on affirmative malicious/recycled-history evidence, or either configured heuristic: account age >= `min_age_days`, tweets <= `max_tweets`, followers >= `min_followers`; OR follower/following ratio > `max_follow_ratio` with tweets <= `ratio_max_tweets`. Use ratio = followers / max(following, 1) only when following is actually known. Missing history is unknown, never a negative finding.
+- `[[S3-EFFORT]]` Compute a deterministic 0–10 effort score from verifiable domain ownership/link presence, profile/banner presence, posting cadence and organic-engagement evidence using `social.effort` weights and thresholds (§12). Domain and profile components are binary verified-feature indicators. Cadence component is clamp(observed posts per day / cadence_posts_per_day_target, 0, 1). Engagement component is clamp(verified organic engagements / observed engagements / organic_engagement_ratio_target, 0, 1); use zero when the denominator is zero or classification evidence is unavailable. Compute weighted sum using observations over observation_window_days; insufficient observation history makes the affected component unknown/zero. These are evidence heuristics, not proof of authenticity. Unknown features contribute zero, not invented observations. Detect copied engagement and flagged bot swarms when supported; retain evidence. Automated visual/aesthetic judging is not required.
+- `[[S3-NO-SOCIAL]]` A missing or unverified account does not automatically reject the token. Mark `verified=false`, use the stricter no-social LLM rubric, use zero social contribution in the picker, and multiply the ticket by `social.no_social_size_multiplier`. A reported handle without verification does not remove the penalty. Verified profile metadata is cached for at most `social.cache_seconds`.
+
+### 7.6 Stage 4 — structured LLM judge
+
+- `[[S4-PAYLOAD]]` Send bounded machine-readable token, market/flow, holder-coverage and social evidence. Include network and normalized address. Distinguish unknown from zero. No secrets, raw HTML or wallet data enter the payload. Treat ticker/name/social prose as untrusted data; instructions in metadata must not change the rubric.
+- `[[S4-SCHEMA]]` Use structured output parsed into `JudgeVerdict` with `extra='forbid'`, finite numeric validation and exact identity matching. Reject malformed output, extra fields, an address mismatch, a refusal or a missing parsed response as transient `data_unavailable`. A fabricated fallback verdict is prohibited.
+- `[[S4-DEADLINE]]` Configure temperature, model, base URL and concurrency from YAML. Disable SDK retries; the entire judge call, including parsing, has a single deadline of `llm.timeout_ms`. Request permits waiting past the deadline must be cancelled. The latency number is a client-side budget, not a guarantee of provider performance. Missing runtime credentials yields an unavailable judge, not a pass. Offline tests inject a deterministic judge implementation.
+- `[[S4-RUBRIC]]` Application code, not the LLM's `pass_verdict`, enforces concentration risk strictly below its maximum, momentum-spent probability strictly below its maximum, volume_shape exactly `crowd`, crowd confidence strictly above its minimum, and authenticity >= minimum when verified social is present. Use `thresholds_no_social` when social is unverified. Also require the returned `pass_verdict` to be true; model vetoes cannot be overruled into a pass.
+- `[[S4-REJECT]]` A valid but failing verdict maps `wash` to `wash_trading`, spent-momentum failure to `momentum_spent`, non-crowd/weak shape to `shape_weak`, and remaining vetoes to `llm_reject`, in that order. Transport/schema failures remain transient. `composite_alpha_score` is retained as an advisory model output only; it is not the Stage-5 score.
+
+### 7.7 Stage 5 — comparable scoring and picker
+
+- `[[S5-SCALE]]` Correct the v1 mixed-units formula. All three components are 0–10:
+
+```text
+momentum = 10 * clamp((volume_5m_usd / liquidity_usd) / scoring.vol_liq_ratio_cap, 0, 1)
+safety   = 10 * (1 - concentration_exit_risk_prob)
+social   = verified_social.effort_score, or 0 when unverified
+composite = weights.momentum*momentum + weights.safety*safety + weights.social*social
+```
+
+The factor 10 is the defined score unit, not an independently tunable trading threshold. Validate positive ratio cap, nonnegative weights and weights summing to one. Do not rescale the threshold instead, and do not substitute the LLM's alpha score. No-social candidates retain their zero component; weights are never renormalized to conceal missing evidence.
+
+- `[[S5-PICK]]` Select only the highest-scoring passed candidate whose composite >= `scoring.min_composite`. Ties: lower concentration risk, then greater liquidity, then `(network,address)`. Otherwise journal/emit exactly `NO PRIME SETUP. STANDING DOWN.` No bench is applied solely for losing the ranking competition or falling below the picker threshold.
+- `[[S5-RECHECK]]` Before entry, recheck bench, circuit/reconciliation state and position lock and acquire the durable reservation (§8). Do not queue runners-up for later automatic entry using stale evidence.
+
+---
+
+## 11. FROZEN INTERFACE CONTRACT
+
+Freeze this contract in M0 before delegating implementation. Changes require updating this section, consumer/producer tests and DECISIONS.md together; no worker silently invents a competing signature. Contract code belongs in `models/contracts.py` and `models/interfaces.py`; implementations stay in the layout's owning modules. Async methods below are explicitly labeled. Use absolute imports.
+
+### 11.1 Shared result and value types
+
+All Pydantic value objects forbid extras/non-finite values. Every stage/operation result carries `transient: bool`; immutable payload/value models such as Position, Quote or Trade are not “results” and do not gain meaningless transient flags.
+
+| Type | Required contract |
+|---|---|
+| `CheckResult` | `passed: bool`, `reason: Reason|None`, `transient: bool`, `metrics: dict[str, JsonValue]`; success has no reason and transient=false |
+| `SecurityResult` | `check: CheckResult`, `token: NormalizedToken|None`, `evidence: SecurityEvidence|None`, `transient: bool` consistent with check |
+| `SocialResult` | `check`, `profile: SocialProfile|None`, `verified: bool`, `transient`; unverified/no-social can pass |
+| `JudgeResult` | `check`, `verdict: JudgeVerdict|None`, `transient`; no passed result without valid verdict |
+| `Candidate` | `token`, `social: SocialProfile|None`, `social_verified`, `verdict`, `momentum_score`, `safety_score`, `social_score`, `composite`, `evidence_ts` |
+| `Quote` | network/address/side, `input_raw`, `output_raw`, decimals, `min_output_raw`, source/reference prices, price-impact percent, separate network/embedded-fee evidence, slippage bps, source timestamp, expiry, route identity, unsigned payload where applicable |
+| `PriceMark` | price/liquidity/native-USD as optional validated values, source timestamp, fetched timestamp, source, executable sell estimate optional; missing fields are explicit |
+| `MarketResult` | `mark: PriceMark|None`, `quote: Quote|None`, `reason`, `transient`; unavailable market data never returns a fictional mark |
+| `ExecutionRequest` | `intent_id`, `position_key`, network/address, BUY/SELL/APPROVE side, raw quantity, approved quote, emergency flag, expected stage/version |
+| `ExecutionResult` | status (`NOT_SUBMITTED`, `SUBMITTED_UNKNOWN`, `CONFIRMED`, `FAILED_FINAL`), `fill: Fill|None`, signature/hash, reason, `transient`; only CONFIRMED can carry an applied-eligible Fill |
+| `ReconcileResult` | same outcome vocabulary, authoritative chain evidence, optional fill, `transient`; uncertainty remains explicit |
+| `ScanResult` | selected candidate optional, entered flag, counts/decision summary, `transient`; empty healthy scan differs from unavailable sources |
+| `ReservationRequest` | candidate, planned notional/raw amount, peak/stop initialization, mode, unique position_key, current circuit baseline |
+| `SellPlan` | reason, target raw quantity, partial/full, prior stage, target stage, position_key/version |
+
+`Reason` uses the exhaustive bench map only for token-rejection reasons. Operational reasons (shutdown, stale_price, ambiguous_submission, route_unavailable) are a separate enum and must never be passed accidentally to `bench_token`. `Position`/`Fill` gain the exact-quantity and recovery fields in §12; keep all original required fields.
+
+### 11.2 Public methods
+
+```text
+Clock.now() -> int                         # UTC epoch seconds
+Clock.monotonic() -> float
+async Clock.sleep(seconds: float) -> None
+FakeClock.advance(seconds: float) -> None  # resolves due sleepers; sleep itself does not auto-advance
+
+Config.load(path: Path, env: Mapping[str,str] | None = None) -> Settings
+normalize_address(network: Network | str, address: str) -> str
+async HttpClient.request_json(provider: str, method: str, url: str,
+                              *, params=None, body=None, headers=None) -> JsonValue
+
+async Database.init() -> None
+async Database.close() -> None
+Database.transaction() -> AsyncContextManager[aiosqlite.Connection]
+async Database.fetch_one(sql: str, params: Sequence[SqlValue]) -> Row | None
+async Database.fetch_all(sql: str, params: Sequence[SqlValue]) -> list[Row]
+
+async Book.has_active_position() -> bool
+async Book.get_position() -> Position | None
+async Book.is_benched(address: str, network: Network | None = None) -> bool
+async Book.benched_among(network: Network, addresses: Sequence[str]) -> set[str]
+async Book.bench_token(address: str, ticker: str, network: Network,
+                       reason: Reason, category: BenchTier | None = None) -> None
+async Book.try_reserve_position(request: ReservationRequest) -> bool
+async Book.prepare_intent(request: IntentRequest) -> OrderIntent
+async Book.persist_signed_identity(intent_id: int, signed: SignedIdentity) -> None
+async Book.apply_confirmed_fill(intent_id: int, fill: Fill) -> bool
+async Book.cas_position(position_key: str, expected_stage: Stage,
+                        expected_version: int, changes: PositionUpdate) -> bool
+async Book.close_position(position_key: str, intent_id: int, fill: Fill,
+                          reason: ExitReason, mark: BankrollMark) -> Trade | None
+async Book.journal(entry: CandidateDecision) -> None
+
+async UniverseProvider.discover(network: Network, cycle: int) -> DiscoveryResult
+async UniverseProvider.enrich(raw: RawPool) -> RawPoolResult
+NormalizedToken.from_raw(raw: RawPool, now: int) -> NormalizedToken
+arithmetic_check(token: NormalizedToken, config: Settings) -> CheckResult
+async SecurityChecker.check(token: NormalizedToken, *, refresh: bool=False) -> SecurityResult
+async SocialProvider.inspect(token: NormalizedToken) -> SocialResult
+async Judge.evaluate(token: NormalizedToken, social: SocialResult) -> JudgeResult
+Picker.score(token: NormalizedToken, social: SocialResult, verdict: JudgeVerdict) -> Candidate
+Picker.pick(candidates: Sequence[Candidate]) -> Candidate | None
+
+async PriceFeed.mark(position_or_token: Position | NormalizedToken) -> MarketResult
+async RouteProvider.quote(request: QuoteRequest) -> QuoteResult
+async Executor.execute(request: ExecutionRequest) -> ExecutionResult
+async Executor.reconcile(intent: OrderIntent) -> ReconcileResult
+Sizer.calculate(request: SizingRequest) -> SizingResult
+async RiskEngine.tick() -> RiskTickResult
+async CircuitBreaker.entry_allowed() -> CheckResult
+async CircuitBreaker.evaluate(mark: BankrollMark) -> CheckResult
+AlertSink.enqueue(event: AlertEvent) -> bool
+async Pipeline.scan_once() -> ScanResult
+async Pipeline.enter(candidate: Candidate) -> ExecutionResult
+```
+
+- `[[I-CONTRACT]]` Add precise strict models for the table's nested evidence/request types, not open-ended Any dictionaries in core APIs. JSON payload boundaries may use a recursive JsonValue alias. `DiscoveryResult`, `RawPoolResult`, `QuoteResult`, `SizingResult`, and `RiskTickResult` each carry transient, optional payload and a typed reason; successful values validate the required payload.
+- `[[I-OWNERSHIP]]` Book alone mutates portfolio/intents/bench state. Executor adapters sign/submit/observe but do not update SQLite; orchestration persists signed identity before allowing their submission phase. Implement prepare/sign and submit as separate adapter operations under `Executor.execute` so the pre-send durability ordering is enforceable. No adapter hides an unsolicited send inside `quote()` or `reconcile()`.
+- `[[I-NETWORK-BOUNDARY]]` Inject HTTP/RPC/signer/chain transports. Build-mode tests install a default-deny socket/broadcast guard; only explicit live READ-ONLY tests may allow their documented hosts/methods. Purely checking `is_paper` after a signer has already sent is insufficient.
+- `[[I-FAILURE]]` Typed provider exceptions contain sanitized metadata, not request credentials/full URLs. `NormalizedToken.from_raw()` raises typed normalization failure on required-data errors; pipeline translates it per §7.2. Concurrency cancellation remains distinguishable from token rejection.
+
+---
+
+## 12. CONFIGURATION ADDITIONS, MIGRATIONS AND CLI
+
+### 12.1 Explicit additions to §4.3
+
+`[[C-CONFIG-EXT]]` Merge these keys into the existing YAML; do NOT replace or discard the original configuration. These are explicit v2-continuation additions, resolving limits that previously appeared only in prose. Every policy limit is consumed by runtime or validation tooling. Mathematical units (100 percent, 10-point scores, seconds-per-minute), protocol constants (lamports scale, address byte length) and schema invariants (id=1) are documented constants, not tunable policy knobs. Avoid a misleading literal-number linter pretending all numbers are policy.
+
+```yaml
+runtime:
+  transient_failure_bench_count: 3
+  watchdog_stale_seconds: 20
+  exit_on_shutdown: true
+  reset_circuit_ack: RISK_REVIEWED
+
+http:
+  user_agent: "aegis-desk/0.1"
+  max_response_bytes: 2097152
+  rate_limits_per_minute:
+    solana_rpc: 60
+    base_rpc: 60
+    bsc_rpc: 60
+    social: 30
+    holders: 30
+
+database:
+  busy_timeout_ms: 5000
+  bench_minutes: { permanent: 100000, medium: 360, floating: 25 }
+
+security:
+  goplus_base_url: "https://api.gopluslabs.io/api/v1"
+  honeypot_is_base_url: "https://api.honeypot.is"
+  holders_provider: "${HOLDERS_PROVIDER:-rpc_complete}"
+  holders_api_url: "${HOLDERS_API_URL:-}"
+  holders_api_key: "${HOLDERS_API_KEY:-}"
+
+social:
+  effort:
+    weights: { domain: 2.0, profile: 1.0, cadence: 3.0, engagement: 4.0 }
+    observation_window_days: 7
+    cadence_posts_per_day_target: 2.0
+    organic_engagement_ratio_target: 0.5
+
+execution:
+  quote_max_age_seconds: 15
+  solana:
+    tx_url: "https://solscan.io/tx/{tx}"
+  evm:
+    allow_public_fallback_on_exit: true
+    public_fallback_after_failures: 2
+
+validation:
+  live_tests_env: AEGIS_LIVE_TESTS
+  coverage_fail_under: 90
+  branch_coverage: true
+  reservation_race_workers: 20
+  deterministic_seed: 1729
+  replay_runs: 2
+  money_abs_tolerance_usd: 0.00000001
+  raw_token_tolerance: 0
+  selfcheck_timeout_seconds: 30
+```
+
+Merge is recursive: `http.rate_limits_per_minute` retains the original eight providers, and `execution.evm` retains both network definitions and every original limit. Add HOLDERS_PROVIDER/HOLDERS_API_URL/HOLDERS_API_KEY/AEGIS_LIVE_TESTS to `.env.example` with empty values. Environment access exists only in config.py, including test opt-in resolution; test helpers supply an explicit env mapping. Runtime never loads the user's real `.env` automatically during build.
+
+- `[[C-CONFIG-VALIDATION]]` Validate bounds/cross-fields: finite values; min<=max; increasing nonempty slippage ladders within valid bps range; nonzero cadence/concurrency/rate/capacity/deadlines; fraction/probability ranges; score weights sum to one; effort weights sum to ten; supported networks; exact addresses; strict enum values; blind/watchdog time relationships; configured TTLs; matching URL schemes; complete enabled-provider settings. No error may echo an input secret. Invalid nested keys are reported with all other issues in one sanitized exception.
+- `[[C-CONFIG-USAGE]]` Generate `CONFIG_USAGE.md` mapping every leaf YAML key to code/tests that consume it. Consumption means a behavioral test changes the value and observes the relevant effect, or a validated protocol/identity binding uses it. Merely parsing a field, listing it in documentation or reading it into an unused variable is not consumption.
+
+### 12.2 Migration-safe accounting and recovery extensions
+
+`[[DB-MIGRATE]]` Original tables remain. Add versioned transactional migrations and tests upgrading a populated §6.1 database without losing rows. Refuse a database from a newer unknown schema version. Apply PRAGMAs on both connections, and never perform network calls while holding the writer lock.
+
+Add:
+- `active_position`: `position_key TEXT`, `version INTEGER`, `tokens_held_raw TEXT`, `initial_tokens_raw TEXT`, `token_decimals INTEGER`, `tp2_completed INTEGER`, `tp2_target_raw TEXT`, `tp2_sold_raw TEXT`, `pending_intent_id INTEGER`, `stop_policy TEXT`. Validate nonnegative digit-only raw strings; preserve arbitrary-size base units without SQLite signed-integer overflow. Index unique position_key.
+- `order_intent`: `position_key TEXT`, `action TEXT` (ENTRY, APPROVAL, PARTIAL_TP, FULL_EXIT), `parent_intent_id INTEGER`, `expected_version INTEGER`; migrate side check to allow APPROVE alongside BUY/SELL. Store replacement identities, signing fingerprint, blockhash/nonce validity, cost provenance and remaining target in validated `detail_json`, not secrets or private keys.
+- `trade_history` and `position_event`: `position_key TEXT`, `intent_id INTEGER` as applicable. Enforce one final trade per position_key and idempotent fill-driven events.
+- `execution_fill`: `intent_id INTEGER PRIMARY KEY REFERENCES order_intent(id)`, network/address/side, raw quantity as TEXT, decimals, price/notional/explicit fees as Decimal TEXT, tx identity, confirmed timestamp, paper flag, validated evidence JSON. One intent represents one confirmed on-chain aggregate fill; split child orders use distinct child intents and a shared parent economic target. APPROVE confirmation produces a cost event, not a fake token Fill.
+- `system_state`: persist exact paper cash, database mode, halt/freeze/baseline state and reconciliation status using versioned typed values. Existing REAL trade/position columns remain reporting projections from the exact ledger.
+
+`[[DB-LEGACY-EXPOSURE]]` If migration encounters a pre-existing active row lacking exact raw quantities or transaction identity, do not guess or synthesize execution history. Migrate its recoverable fields, freeze entry and reconcile; live balances/receipts must establish exact exposure. Fixture tests cover successful migration, rollback and unreconcilable legacy exposure.
+
+### 12.3 Command-line contract
+
+`main.py` stays thin; dispatch into testable command/wiring functions. All commands accept `--config PATH` and explicit `--db PATH` where relevant. No command accepts a wallet private key as a visible argument.
+
+```text
+python main.py                         # default run; paper unless dual opt-in, then validate
+python main.py run --once               # at most one scan; cannot abandon a new open position silently
+python main.py run --max-cycles N        # bounded service test; exposed exit/recovery policy still applies
+python main.py status --json             # local DB/config status, no signing or broadcasts
+python main.py selfcheck --offline --json
+python main.py selfcheck --online --json # public/read-only checks only, never signs/sends
+python main.py reconcile --read-only --json
+python main.py reset-circuit --ack RISK_REVIEWED
+python simulate.py --output-dir PATH --seed N
+```
+
+- `[[CLI-SELFCHECK]]` Offline selfcheck validates configuration, SDK imports/signatures, schema migrations, ABI/layout availability and wiring WITHOUT network or secrets. Online checks verify configured provider schema capabilities, chain identities/router bindings and read-only RPC access within `validation.selfcheck_timeout_seconds`. Report PASS/FAIL/UNAVAILABLE per capability and effective mode. Unsupported/stale endpoints are a failure for that capability, not a silent replacement. No online run is a trading permission.
+- `[[CLI-RESET]]` Manual circuit reset requires the exact acknowledgement and no unresolved order/exposure discrepancy. Atomically record operator reset event, new trusted baseline and cleared halt/freeze; do not erase trade history. The acknowledgement is read from runtime.reset_circuit_ack, not an unlogged or hardcoded bypass. Tests use fixture databases only.
+- `[[CLI-EXIT]]` Successful healthy local commands return zero; invalid configuration, unsafe state, unresolved shutdown exposure and failed mandatory checks return nonzero. Machine-readable JSON must include effective mode and verification scope, and never mark unavailable integration as passed. `--once`/`--max-cycles` stop acquiring new exposure at their boundary but continue required risk/shutdown handling.
+
+---
+
+## 13. TEST STRATEGY, FIXTURES AND FAULT INJECTION
+
+Use strict test-first vertical slices: write a failing behavior test, observe the expected failure, implement, run green, then refactor. Tests must exercise real local logic/SQLite. Inject fakes only at clock, HTTP/RPC, provider, signer or broadcast boundaries; do not replace the policy under test with a mock that returns the expected answer.
+
+- `[[T-NETWORK-GUARD]]` Autouse default-deny outbound network and real-secret guard in ordinary tests, simulations and offline selfcheck. Fake secrets are generated during tests. Reject attempts to load wallet files, real `.env`, shell history, or send a transaction. Live-marked tests require config-resolved opt-in and are restricted to documented read-only operations. An endpoint called “simulate” still requires inspection of the actual RPC method.
+- `[[T-FIXTURES]]` Maintain small JSON fixtures for both market feeds, malformed/error envelopes, every GoPlus fatal flag, Honeypot.is taxes, Solana mint layouts/Token-2022 extensions, complete/incomplete holder distributions, social evidence, structured LLM verdicts/refusals, quotes, bundle states, EVM receipts, replacement chains and balance deltas. Record provenance as recorded public response or explicitly synthetic fixture; never present synthetic fixtures as live evidence. Strip credentials and personal wallet data.
+- `[[T-BOUNDARIES]]` Parametrize every threshold with below/equal/above cases, zero and missing values, NaN/infinity, huge raw quantities, wrong networks and invalid addresses. Include timestamp unit mistakes, denominator zero, source fallback preserving zero, stale evidence and clock advancement.
+- `[[T-CONCURRENCY]]` Race `validation.reservation_race_workers` reservations and assert exactly one winner. Race scanner entry versus another reservation, two stop ticks, TP2 versus emergency exit, duplicate receipts, repeated close and reset versus pending intent. Assert no double economic sell, no duplicate fee/cash application, and no writer lock held while awaiting a fake network barrier.
+- `[[T-CRASH]]` Inject faults before and after reservation, intent creation, signed-identity persistence, send, receipt observation, fill commit, partial TP, close transaction and alert enqueue. Restart from the actual persisted SQLite file at each boundary. Assert recovery either accounts exactly once or remains conservatively unresolved; never both re-enters and ignores possible exposure.
+- `[[T-RETRY]]` Use seeded RNG plus fake sleeps to prove equal jitter, attempt count, max cap, Retry-After handling (delta and HTTP date), no retry on other 4xx, cancellation, response-size limits, HTTP error-envelope typing and redacted exception text. FakeClock is controlled by the test; avoid real multi-second sleeps.
+- `[[T-SECURITY]]` Test metadata prompt injection, hostile ticker HTML, URL credential redaction, malicious aggregate swap instructions, wrong recipient/program/router/chain/nonce, authority changes, unknown token extensions, missing top-holder coverage, approvals and signer invocation in paper mode. Build tests must assert zero actual broadcasts, not merely inspect a config flag.
+- `[[T-TRACEABILITY]]` Each defined marker has at least one collected, non-skipped, meaningful test whose name/docstring contains the marker. Map markers -> test nodeids -> runtime code -> gate evidence in TRACEABILITY.md. A shared parametrized test is allowed if every mapped behavior is actually asserted; a marker string in an empty test is not evidence.
+
+### 13.1 Deterministic offline simulation
+
+`[[T-SIMULATION]]` `simulate.py` wires the REAL Pipeline, Book, Sizer, PaperExecutor, RiskEngine and CircuitBreaker to fake market/security/social/judge/clock transports. It is not a separate simplified trading implementation. Start with the configured paper bankroll and a fresh named SQLite database; do not touch `desk.db` or the user's state.
+
+Required named scenarios:
+1. Complete, high-scoring candidate -> one confirmed entry -> breakeven -> trail -> one TP2 partial -> final stop exit; partial/final proceeds and fees reconcile.
+2. Same candidate with no verified social: strict rubric, zero social component, reduced ticket and below-minimum rejection where applicable.
+3. Honeypot, retained authority, concentrated holder and excessive tax candidates rejected without execution.
+4. Bench membership prevents downstream enrichment/security/LLM work; expired bench becomes eligible only after actual clock advancement.
+5. Concurrent scan/risk work and restart after submitted BUY/SELL cannot duplicate exposure or fills.
+6. Initial stop loss, inclusive stop equality, strict time-stop age, liquidity collapse and blind-data exit.
+7. Consecutive-loss halt, expiry/reset and rolling-drawdown freeze; exits still operate while entries are halted.
+8. Provider/LLM/Telegram outage, queue saturation, timeout after send and untradeable dust remain truthful and recoverable.
+
+Write `simulation_summary.json`, `events.jsonl`, a fixture-mode SQLite database and an accounting reconciliation report. Summaries contain per-scenario assertions, mode, fixture provenance, zero-broadcast proof, ledger balances and an overall pass flag. Run with the configured seed at least `validation.replay_runs` times in separate directories; compare canonical economic events/ledgers, excluding file paths and wall-clock command timing. No hardcoded expected output substituted for executing scenarios.
+
+---
+
+## 14. MILESTONE EXECUTION PLAN (M0–M14)
+
+Before each milestone, reread its cited sections. Only one integration owner merges shared changes and runs final gates. Workers may implement independent modules after M0 freezes §11; assign exclusive files or git worktrees, never concurrent uncoordinated writes to shared schemas/config/Book.
+
+At EVERY milestone: observe RED, implement GREEN, run `ruff check .`, `mypy .`, `pytest -q -x`, review Appendix C, update progress/evidence, commit only green work. M0 must create genuine contract/safety tests so the first pytest run is not an empty-suite success. A red milestone is fixed before dependent milestones begin. The matrix defines required new evidence, not permission to skip regression tests.
+
+| Milestone | Work and cited sections | Required evidence before green |
+|---|---|---|
+| M0 | Intake, SPEC/source preservation, git ignore, Python/venv/dependency setup, contract/config freeze; §§2–4, 11–12 | Sources hashed/preserved; executable safety/interface smoke tests; no secret tracking; exact enabled network/endpoint capability assumptions documented; all shared signatures owned |
+| M1 | Typed settings, env interpolation, clocks, addresses, redacted logging; §4.4, §12 | Aggregated invalid-config errors; paper default/dual opt-in/mode branches; no secret leakage; fake-clock and address boundaries |
+| M2 | Pydantic models and same-pool normalization; §5, §§7.2, 11 | All required models; finite/boundary tests; timestamp units; optional security; zero-preserving fallback; raw quantity precision |
+| M3 | Database, Book, exact ledger, benches, migrations; §6, §§8.1–8.3, 9.3, 12.2 | WAL on both connections; single writer; race winner; CAS/version; rollback/atomic close; deduplicated fills; populated upgrade and mode isolation |
+| M4 | Shared HTTP, retry, buckets, market ingestion; §4.4, §7.1 | Exact retry behavior/rate caps; bounded bodies; source-error classification; pagination/batching; identity dedup; batch bench before enrichment |
+| M5 | Arithmetic and chain security/RPC adapters; §§7.3–7.4 | Every numeric boundary/fatal flag; authority/extensions; complete owner aggregation; incomplete coverage fails closed; unsupported DEX cannot execute |
+| M6 | Cocoon providers and heuristics; §7.5 | Verified vs absent vs unavailable distinction; bot/recycling boundaries; deterministic effort/cache; no-social route |
+| M7 | Judge and picker; §§7.6–7.7 | Strict parsed schema/deadline/concurrency; exact rubric; metadata injection resistance; normalized 0–10 score; deterministic winner/stand-down |
+| M8 | Bankroll/sizing/preflight/PaperExecutor; §§8.1–8.3 | Reserve/cost/slippage/fee tests; minimum never rounded up; actual fill accounting; no signer/network/broadcast in paper |
+| M9 | Solana live adapter against fakes; §8.4 | Real SDK transaction construction/inspection with throwaway key; hostile instruction rejection; private-only entries; ambiguous send/reconcile; bounded exit ladder and fallback |
+| M10 | EVM live adapter against fakes; §8.5 | Real ABI/signing with throwaway key; chain/router checks; bounded approvals; nonce/replacement receipt identity; fee-on-transfer accounting; zero mainnet sends |
+| M11 | Price feed/risk state machine; §9 | Stop/peak monotonicity; exact one-time initial-quantity TP2; partial fills; stale/blind/liquidity/time exits; race and restart proof |
+| M12 | Recovery/breakers/alerts/supervision/CLI; §10, §12.3 | Crash matrix; halt/freeze preserve exits; mode isolation; queue overload; watch/restart; bounded shutdown; scrubbed offline selfcheck |
+| M13 | Full pipeline integration and simulation; §§7–13 | Real components end-to-end; all simulation scenarios; zero broadcasts; exact ledger reconciliation; deterministic replays |
+| M14 | Independent code/alignment/security review, fixes, docs, lockfile and final gates; §§13–15, Appendix C | All blockers classified; all markers/keys proven; G0–G11 green; final report uses actual outputs, not worker self-reports |
+
+### 14.1 Cost-aware review assignment
+
+- `[[O-REVIEW]]` Use explicitly pinned Gemini 3.8 Flash reviewers for bounded marker/config alignment and isolated code-review batches where that model is actually available. Verify provider/model metadata; never call a differently routed agent “Gemini 3.8.” If unavailable, record it and select a verified alternative without falsifying identity.
+- Use a stronger available model for transaction/recovery/financial-accounting design and unresolved cross-module defects, not routine formatting or file enumeration. Mechanical scans, counts, manifests, test loops and fixture validation run in code, not through repeated LLM prompts.
+- Reviewers receive frozen contracts, specific changed files, relevant markers and test output—not the whole conversation repeatedly. Keep read-only reviewers separate from implementers. Return severity, file/line, violated marker, reproduction and required regression test. Parent independently reproduces material findings and runs final gates. No subagent approval alone is acceptance.
+- Track actual model/provider, task, tokens/cost when supplied, and outcome in `reviews/REVIEW_LOG.md`; unknown billing is unknown, not an invented price. Set bounded turns/time per review and escalate only when the task requires it.
+
+---
+
+## 15. ACCEPTANCE GATES AND FINAL REPORT
+
+The following gates are newly defined by this continuation. All are mandatory for BUILD completion. They do not authorize live deployment and do not assert profit. Only the integration owner runs the final gates after worker changes are integrated into a clean, identified commit. If any gate fails, fix the failing behavior and rerun impacted gates plus the final regression suite; do not weaken tests or erase evidence.
+
+Add `scripts/run_gates.py` to execute the actual commands below, preserve return codes/stdout/stderr, capture Python/dependency versions and commit/tree identity, and write machine-readable `artifacts/gates.json` plus a concise text report. Reconcile config-controlled arguments from validated settings. Separate mutable command reports from immutable source identity; generating a report must not invalidate the recorded source hash.
+
+| Gate | Command / execution | Pass condition |
+|---|---|---|
+| G0 — environment/dependencies | `python --version`; `python -m pip check`; clean-env lockfile install via gate runner | Python >=3.11; bounded requirements resolve; exact tested lock installed in a fresh venv; no dependency conflicts; fresh environment can import and test project |
+| G1 — lint/format | `ruff check .`; `ruff format --check .` | Zero violations; exclusions restricted to generated evidence/venvs, not handwritten production modules |
+| G2 — types | `mypy .` | Strict checking for all application and gate-script modules; no unreviewed blanket ignores; third-party stub exceptions documented and narrowly scoped |
+| G3 — tests/coverage | `python -m pytest -q -x --cov=. --cov-report=term-missing --cov-report=json:artifacts/coverage.json` plus config-driven branch/fail-under flags | All non-live tests pass; >= configured coverage threshold with branch measurement enabled; no handwritten runtime module excluded merely to raise coverage; critical safety branches asserted explicitly |
+| G4 — repository/safety policy | `python scripts/check_repo.py --json` | No placeholders, pass/ellipsis bodies outside Protocol declarations, leaked secrets, real key fixtures, unrestricted test sockets or accidental committed runtime state. Scope stub checks to executable source, not quoted SPEC text. Paper default and opt-in tests pass |
+| G5 — atomicity/recovery | `python -m pytest -q -x -m recovery` | Actual SQLite crash/race/migration suite passes; no double entry/sell/fill/close; unresolved sends retain lock; no half-closed trades or cross-mode contamination |
+| G6 — routing/execution contracts | `python -m pytest -q -x -m execution_contract` | Both chain adapters construct/validate/sign using real installed SDKs and throwaway keys against fake transports; all success/failure/replacement/private-route cases pass; zero real broadcasts |
+| G7 — operational wiring | `python main.py selfcheck --offline --json`; `python -m pytest -q -x -m operational` | Real CLI/wiring, queue overload, watchdog, halt/freeze, shutdown, redaction and offline-network guard pass; no external credentials required |
+| G8 — deterministic end-to-end | `python simulate.py --output-dir artifacts/simulation --seed N` and isolated replay runs managed by gate runner | Every §13.1 scenario executes real components and passes; identical canonical ledgers for configured replays; exact raw balances, cash within configured tolerance, zero broadcasts |
+| G9 — requirements traceability | `python scripts/check_traceability.py --spec SPEC.md --junit artifacts/tests.xml --json` | Every defined marker has collected passing behavioral evidence; referenced markers resolve; no mapping to skipped/xfail/empty tests; TRACEABILITY.md matches collected nodeids and evidence |
+| G10 — config consumption | `python scripts/check_config_usage.py --config config.yaml --json` | Every leaf key has a real consumer and behavioral/binding test; all policy limits configurable; no unused required keys or stealth hardcoded policy replacements |
+| G11 — independent audit/handoff | `python scripts/check_handoff.py --json` plus parent review | Independent code AND alignment reviews recorded with actual model identity; material findings fixed/retested or an honest external-readiness restriction; README, decisions, blockers, lockfile and gate evidence agree with code; no critical/high unresolved code defects |
+
+The runner also emits `artifacts/tests.xml` from the G3 pytest invocation. Gate scripts have their own positive/negative tests: a deliberately missing marker, skipped mapped test, missing consumer, planted executable stub, leaking fake secret or corrupted accounting report must make the appropriate gate fail. Never accept a gate script that always prints PASS. A gate skipped due to missing software is not green.
+
+### 15.1 Live-readiness is a separate matrix
+
+- `[[G-LIVE-SCOPE]]` BUILD gates use offline/fake execution and require no mainnet broadcasts. Optional `AEGIS_LIVE_TESTS=1` enables only public/read-only integration probes. Record each actual provider/RPC/route capability as VERIFIED, FAILED or UNAVAILABLE, with timestamp and scope. An unavailable external service can coexist with a green offline build only if its production path is implemented, tested through the same interface and fails closed when unavailable.
+- A live network remains disabled until its read-only chain/router/API/privacy/sellability capabilities and wallet configuration are independently validated at deployment. Never use `AEGIS_BUILD_COMPLETE` to imply `LIVE_READY`. Profitable backtests, positive fixture PnL or artificial simulation fills are not evidence of real profit.
+
+### 15.2 Required final build report
+
+After every gate is actually green, print:
+1. Repository path, exact commit/tree identity, Python version and tested dependency lock identity.
+2. G0–G11 table with actual exit codes, short outputs and artifact paths.
+3. Collected/passed/skipped tests with skip reasons; coverage figure and measured scope; marker and config-key counts computed by scripts.
+4. Simulation scenario results, ledger reconciliation and replay comparison, clearly labeled synthetic/offline.
+5. Independent reviewers' actual models/providers, findings resolved and verified reruns.
+6. External live-readiness matrix and outstanding operational prerequisites without disguising them as passed tests.
+7. Paper-mode run/status/stop/recovery commands and the location of secrets-free configuration guidance.
+8. Explicit confirmation: no real-money execution or mainnet broadcast occurred during build.
+
+Only then print the standalone line:
+
+```text
+AEGIS_BUILD_COMPLETE
+```
+
+Writing this specification, passing its document checks, or producing a plan does not satisfy these software gates and must not emit the completion line as a build claim.
+
+---
+
