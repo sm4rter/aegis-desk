@@ -58,3 +58,4 @@ Status: M0 and M1 implemented and verified green.
 ## M4 Implementation started
 - Shared HTTP client with aiohttp.
 - TDD RED/GREEN cycles complete for backoff and 5xx retries.
+- TokenBucket rate limiter implemented (utils/ratelimit.py) and tested.

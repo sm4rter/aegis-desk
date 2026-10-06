@@ -1,7 +1,9 @@
-import random
 import asyncio
+import random
+from typing import Any, Optional
+
 import aiohttp
-from typing import Optional, Any, Dict
+
 
 class TransientError(Exception):
     def __init__(self, message: str):
@@ -19,20 +21,22 @@ def calculate_backoff(attempt: int, initial: float = 2.0, cap: float = 30.0) -> 
     return half_d + random.uniform(0, half_d)
 
 class SharedHttpClient:
-    def __init__(self):
+    def __init__(self) -> None:
         self.session: Optional[aiohttp.ClientSession] = None
         self.timeout = aiohttp.ClientTimeout(total=10, connect=3)
 
-    async def start(self):
+    async def start(self) -> None:
         if not self.session:
             self.session = aiohttp.ClientSession(timeout=self.timeout)
 
-    async def close(self):
+    async def close(self) -> None:
         if self.session:
             await self.session.close()
             self.session = None
 
-    async def request_json(self, method: str, url: str, backoff_initial: float = 2.0, **kwargs) -> Any:
+    async def request_json(
+        self, method: str, url: str, backoff_initial: float = 2.0, **kwargs: Any
+    ) -> Any:
         if not self.session:
             raise RuntimeError("Client not started")
 
@@ -50,10 +54,10 @@ class SharedHttpClient:
                             sleep_time = calculate_backoff(attempt, initial=backoff_initial)
                         await asyncio.sleep(sleep_time)
                         continue
-                    
+
                     if 400 <= resp.status < 500:
                         raise PermanentError(f"HTTP {resp.status}")
-                        
+
                     return await resp.json()
             except (aiohttp.ClientError, asyncio.TimeoutError) as e:
                 if attempt == max_retries:
