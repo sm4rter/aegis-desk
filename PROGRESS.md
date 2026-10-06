@@ -6,7 +6,7 @@ Status: M0 and M1 implemented and verified green.
 - [x] M1 — Typed settings, env interpolation, clocks, addresses, redacted logging; §4.4, §12
 - [x] M2 — Pydantic models and same-pool normalization; §5, §§7.2, 11
 - [x] M3 — Database, Book, exact ledger, benches, migrations; §6, §§8.1–8.3, 9.3, 12.2
-- [ ] M4 — Shared HTTP, retry, buckets, market ingestion; §4.4, §7.1
+- [x] M4 — Shared HTTP, retry, buckets, market ingestion; §4.4, §7.1
 - [ ] M5 — Arithmetic and chain security/RPC adapters; §§7.3–7.4
 - [ ] M6 — Cocoon providers and heuristics; §7.5
 - [ ] M7 — Judge and picker; §§7.6–7.7
@@ -53,9 +53,10 @@ Status: M0 and M1 implemented and verified green.
  - M0-M3 checks: ruff, mypy, pytest (42 passed)
  
  ## Next build action
- Implement M4: Shared HTTP, retry, buckets, market ingestion (SPEC §4.4, §7.1).
+ Implement M5: Arithmetic and chain security/RPC adapters (SPEC §§7.3–7.4).
 
-## M4 Implementation started
-- Shared HTTP client with aiohttp.
-- TDD RED/GREEN cycles complete for backoff and 5xx retries.
-- TokenBucket rate limiter implemented (utils/ratelimit.py) and tested.
+### M4
+- Shared HTTP client with intelligent backoff and 5xx retries.
+- TokenBucket rate limiter implemented and tested.
+- Stage 0 and Stage 1 market ingestion logic implemented for GeckoTerminal and DexScreener.
+- TDD suite complete and green.
