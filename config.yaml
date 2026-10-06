@@ -1,0 +1,232 @@
+mode:
+  paper_trading: "${PAPER_TRADING:-true}"
+  live_confirm_env: AEGIS_LIVE_CONFIRM
+  live_confirm_value: I_ACCEPT_REAL_FUND_RISK
+
+runtime:
+  db_path: desk.db
+  log_dir: logs
+  log_level: INFO
+  networks: [solana, base, bsc]
+  scan_interval_seconds: 30
+  secondary_every_n_cycles: 2
+  cycle_timeout_seconds: 120
+  max_candidates_per_cycle: 12
+  rpc_concurrency: 4
+  shutdown_grace_seconds: 30
+  snapshot_interval_seconds: 60
+  housekeeping_interval_seconds: 3600
+  transient_failure_bench_count: 3
+  watchdog_stale_seconds: 20
+  exit_on_shutdown: true
+  reset_circuit_ack: RISK_REVIEWED
+
+http:
+  user_agent: "aegis-desk/0.1"
+  max_response_bytes: 2097152
+  timeout_total_seconds: 10
+  timeout_connect_seconds: 3
+  retry:
+    initial_backoff_seconds: 2
+    max_backoff_seconds: 30
+    max_retries: 4
+  rate_limits_per_minute:
+    geckoterminal: 25
+    dexscreener_profiles: 50
+    dexscreener_tokens: 240
+    goplus: 30
+    honeypot_is: 30
+    jupiter: 50
+    jito: 50
+    telegram: 20
+    solana_rpc: 60
+    base_rpc: 60
+    bsc_rpc: 60
+    social: 30
+    holders: 30
+
+database:
+  busy_timeout_ms: 5000
+  bench_minutes:
+    permanent: 100000
+    medium: 360
+    floating: 25
+
+ingestion:
+  geckoterminal_base_url: "https://api.geckoterminal.com/api/v2"
+  dexscreener_base_url: "https://api.dexscreener.com"
+  new_pools_pages: { solana: 3, base: 1, bsc: 1 }
+  include_trending_pools: true
+  include_top_volume_pools: true
+  dexscreener_batch_size: 30
+  dexscreener_max_pool_age_hours: 72
+
+filters:
+  age_minutes: { min: 15, max: 4320 }
+  liquidity_usd_min: 12000
+  volume_24h_usd_min: 40000
+  mcap_usd: { min: 60000, max: 8000000 }
+  tx_count_24h_min: 150
+  honeypot_signature: { sells_1h_equals: 0, buys_1h_min: 20 }
+  sell_ratio: { min_share: 0.15, trades_1h_greater_than: 50 }
+  holders: { top1_max_pct: 5.0, top10_max_pct: 60.0, basis: circulating, cache_seconds: 120 }
+  token2022: { max_transfer_fee_bps: 500 }
+  evm:
+    max_buy_tax: 0.05
+    max_sell_tax: 0.05
+    require_open_source: true
+    fatal_goplus_flags:
+      - is_honeypot
+      - cannot_buy
+      - cannot_sell_all
+      - is_blacklisted
+      - is_whitelisted
+      - transfer_pausable
+      - trading_cooldown
+      - slippage_modifiable
+      - personal_slippage_modifiable
+      - hidden_owner
+      - owner_change_balance
+      - selfdestruct
+      - can_take_back_ownership
+
+security:
+  goplus_base_url: "https://api.gopluslabs.io/api/v1"
+  honeypot_is_base_url: "https://api.honeypot.is"
+  holders_provider: "${HOLDERS_PROVIDER:-rpc_complete}"
+  holders_api_url: "${HOLDERS_API_URL:-}"
+  holders_api_key: "${HOLDERS_API_KEY:-}"
+
+social:
+  provider: "${SOCIAL_PROVIDER:-null}"
+  api_url: "${SOCIAL_API_URL:-}"
+  api_key: "${SOCIAL_API_KEY:-}"
+  cache_seconds: 900
+  bot_farm: { max_age_hours: 48, min_followers_exclusive: 10000 }
+  recycled: { min_age_days: 365, max_tweets: 20, min_followers: 5000, max_follow_ratio: 500, ratio_max_tweets: 50 }
+  no_social_size_multiplier: 0.6
+  effort:
+    weights: { domain: 2.0, profile: 1.0, cadence: 3.0, engagement: 4.0 }
+    observation_window_days: 7
+    cadence_posts_per_day_target: 2.0
+    organic_engagement_ratio_target: 0.5
+
+llm:
+  api_key: "${OPENAI_API_KEY:-}"
+  base_url: "${LLM_BASE_URL:-}"
+  model: "${LLM_MODEL:-gpt-4o-mini}"
+  temperature: 0.0
+  timeout_ms: 1200
+  max_concurrency: 5
+  thresholds: { max_concentration_exit_risk: 0.55, max_momentum_spent: 0.60, min_crowd_prob: 0.55, min_authenticity: 1.0 }
+  thresholds_no_social: { max_concentration_exit_risk: 0.45, max_momentum_spent: 0.50, min_crowd_prob: 0.70 }
+
+scoring:
+  weights: { momentum: 0.35, safety: 0.35, social: 0.30 }
+  vol_liq_ratio_cap: 0.5
+  min_composite: 6.5
+
+risk:
+  position_size_pct_of_bankroll: 1.5
+  max_position_usd: 250
+  min_position_usd: 10
+  max_pool_fraction: 0.01
+  native_reserve_usd: 5
+  max_round_trip_cost_pct: 4.0
+  assumed_lp_fee_pct: 0.3
+  heartbeat_seconds: 5
+  max_price_age_seconds: 15
+  blind_exit_after_seconds: 60
+  initial_stop_pct: 15
+  breakeven_trigger_pct: 20
+  breakeven_stop_pct: 2
+  trail_trigger_pct: 40
+  trail_pct: 15
+  tp2_trigger_pct: 100
+  tp2_sell_fraction: 0.5
+  moonbag_trail_pct: 20
+  time_stop_minutes: 45
+  time_stop_band_pct: 5
+  liquidity_collapse_pct: 50
+  circuit_breaker:
+    consecutive_losses: 3
+    halt_seconds: 7200
+    drawdown_pct: 10
+    drawdown_window_seconds: 86400
+  preflight: { max_price_move_pct: 5, max_price_impact_pct: 3, max_liquidity_drop_pct: 20 }
+
+execution:
+  quote_max_age_seconds: 15
+  solana:
+    rpc_url: "${SOLANA_RPC_URL:-https://api.mainnet-beta.solana.com}"
+    wallet_private_key: "${WALLET_PRIVATE_KEY:-}"
+    commitment: confirmed
+    jupiter_api_url: "${JUPITER_API_URL:-https://quote-api.jup.ag/v6}"
+    jupiter_api_key: "${JUPITER_API_KEY:-}"
+    jito_block_engine_url: "${JITO_BLOCK_ENGINE_URL:-https://mainnet.block-engine.jito.wtf}"
+    entry_slippage_bps: 200
+    exit_slippage_ladder_bps: [300, 800, 1500, 3000]
+    jito_tip_sol: { min: 0.001, max: 0.005 }
+    priority_fee: { percentile: 0.75, max_lamports: 1000000 }
+    confirm_timeout_seconds: 25
+    emergency_confirm_timeout_seconds: 10
+    max_entry_attempts: 3
+    allow_public_fallback_on_exit: true
+    public_fallback_after_failures: 2
+    known_amm_authorities: []
+    tx_url: "https://solscan.io/tx/{tx}"
+  evm:
+    wallet_private_key: "${EVM_WALLET_PRIVATE_KEY:-}"
+    entry_slippage_bps: 250
+    exit_slippage_ladder_bps: [300, 800, 1500, 3000]
+    deadline_seconds: 60
+    receipt_timeout_seconds: 45
+    receipt_confirmations: 3
+    stuck_tx_fee_bump_pct: 25
+    max_replacements: 3
+    allow_public_fallback_on_exit: true
+    public_fallback_after_failures: 2
+    networks:
+      base:
+        rpc_url: "${BASE_RPC_URL:-}"
+        private_rpc_url: "${BASE_PRIVATE_RPC_URL:-}"
+        chain_id: 8453
+        goplus_chain_id: "8453"
+        honeypot_is_chain_id: 8453
+        router: "0x4752ba5DBc23f44D87826276BF6Fd6b1C372aD24"
+        factory: "0x8909Dc15e40173Ff4699343b6eB8132c65e18eC6"
+        wrapped_native: "0x4200000000000000000000000000000000000006"
+        tx_url: "https://basescan.org/tx/{tx}"
+      bsc:
+        rpc_url: "${BSC_RPC_URL:-}"
+        private_rpc_url: "${BSC_PRIVATE_RPC_URL:-}"
+        chain_id: 56
+        goplus_chain_id: "56"
+        honeypot_is_chain_id: 56
+        router: "0x10ED43C718714eb63d5aA57B78B54704E256024E"
+        factory: "0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73"
+        wrapped_native: "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"
+        tx_url: "https://bscscan.com/tx/{tx}"
+
+paper:
+  starting_bankroll_usd: 1000
+  simulated_slippage_pct: 1.0
+  simulate_network_costs: true
+
+alerts:
+  telegram:
+    bot_token: "${TELEGRAM_BOT_TOKEN:-}"
+    chat_id: "${TELEGRAM_CHAT_ID:-}"
+    queue_size: 200
+    trailing_update_min_interval_seconds: 30
+
+validation:
+  live_tests_env: AEGIS_LIVE_TESTS
+  coverage_fail_under: 90
+  branch_coverage: true
+  reservation_race_workers: 20
+  deterministic_seed: 1729
+  replay_runs: 2
+  money_abs_tolerance_usd: 0.00000001
+  raw_token_tolerance: 0
+  selfcheck_timeout_seconds: 30

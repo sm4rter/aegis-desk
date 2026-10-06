@@ -1,0 +1,53 @@
+[project]
+name = "aegis-desk"
+version = "0.1.0"
+description = "Project AEGIS — Autonomous Trading Desk"
+requires-python = ">=3.11"
+readme = "README.md"
+dependencies = [
+    "aiohttp>=3.9.5,<4",
+    "aiosqlite>=0.20.0,<1",
+    "pydantic>=2.7.0,<3",
+    "solana>=0.34.0,<1",
+    "solders>=0.21.0,<1",
+    "web3>=7.0,<8",
+    "openai>=1.40.0,<3",
+    "pyyaml>=6.0.1,<7",
+    "tenacity>=8.3.0,<10",
+    "python-dotenv>=1.0.1,<2",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+asyncio_mode = "auto"
+markers = [
+    "live: network integration tests requiring live external services",
+    "recovery: SQLite crash/race/migration recovery test suite",
+    "execution_contract: chain adapter and transaction signing contract test suite",
+    "operational: operational wiring, CLI and supervision test suite",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = []
+
+[tool.mypy]
+python_version = "3.11"
+warn_unused_configs = true
+disallow_untyped_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = [
+    "solana.*",
+    "solders.*",
+    "aioresponses.*",
+]
+ignore_missing_imports = true

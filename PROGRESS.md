@@ -5,7 +5,7 @@ The user requested a newly authored §§7–15 plan instead of supplying an orig
 SPEC.md now contains the combined source. The original fragment remains unchanged in
 sources/ORIGINAL_SPEC.md and ../AEGIS_BUILD_PROMPT.md. No software milestone is green.
 
-- [ ] M0 — Intake, SPEC/source preservation, git ignore, Python/venv/dependency setup, contract/config freeze; §§2–4, 11–12
+- [x] M0 — Intake, SPEC/source preservation, git ignore, Python/venv/dependency setup, contract/config freeze; §§2–4, 11–12
 - [ ] M1 — Typed settings, env interpolation, clocks, addresses, redacted logging; §4.4, §12
 - [ ] M2 — Pydantic models and same-pool normalization; §5, §§7.2, 11
 - [ ] M3 — Database, Book, exact ledger, benches, migrations; §6, §§8.1–8.3, 9.3, 12.2
