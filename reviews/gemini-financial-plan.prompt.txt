@@ -191,4 +191,3 @@ async Pipeline.enter(candidate: Candidate) -> ExecutionResult
 - `[[I-FAILURE]]` Typed provider exceptions contain sanitized metadata, not request credentials/full URLs. `NormalizedToken.from_raw()` raises typed normalization failure on required-data errors; pipeline translates it per §7.2. Concurrency cancellation remains distinguishable from token rejection.
 
 ---
-

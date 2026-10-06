@@ -343,4 +343,3 @@ AEGIS_BUILD_COMPLETE
 Writing this specification, passing its document checks, or producing a plan does not satisfy these software gates and must not emit the completion line as a build claim.
 
 ---
-
