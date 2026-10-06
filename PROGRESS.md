@@ -54,3 +54,7 @@ Status: M0 and M1 implemented and verified green.
  
  ## Next build action
  Implement M4: Shared HTTP, retry, buckets, market ingestion (SPEC §4.4, §7.1).
+
+## M4 Implementation started
+- Shared HTTP client with aiohttp.
+- TDD RED/GREEN cycles complete for backoff and 5xx retries.
