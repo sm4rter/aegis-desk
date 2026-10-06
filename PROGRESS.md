@@ -1,12 +1,9 @@
 # Progress
 
-Status: SPECIFICATION CONTINUATION AUTHORED AND DOCUMENT-CHECKED; implementation not started.
-The user requested a newly authored §§7–15 plan instead of supplying an original continuation.
-SPEC.md now contains the combined source. The original fragment remains unchanged in
-sources/ORIGINAL_SPEC.md and ../AEGIS_BUILD_PROMPT.md. No software milestone is green.
+Status: M0 and M1 implemented and verified green.
 
 - [x] M0 — Intake, SPEC/source preservation, git ignore, Python/venv/dependency setup, contract/config freeze; §§2–4, 11–12
-- [ ] M1 — Typed settings, env interpolation, clocks, addresses, redacted logging; §4.4, §12
+- [x] M1 — Typed settings, env interpolation, clocks, addresses, redacted logging; §4.4, §12
 - [ ] M2 — Pydantic models and same-pool normalization; §5, §§7.2, 11
 - [ ] M3 — Database, Book, exact ledger, benches, migrations; §6, §§8.1–8.3, 9.3, 12.2
 - [ ] M4 — Shared HTTP, retry, buckets, market ingestion; §4.4, §7.1
@@ -21,17 +18,28 @@ sources/ORIGINAL_SPEC.md and ../AEGIS_BUILD_PROMPT.md. No software milestone is 
 - [ ] M13 — Full pipeline integration and simulation; §§7–13
 - [ ] M14 — Independent code/alignment/security review, fixes, docs, lockfile and final gates; §§13–15, Appendix C
 
-## Verified specification evidence
-- Both original source files preserved byte-for-byte; SOURCE_MANIFEST.json records provenance.
-- Newly authored sections, milestone/gate tables, appendices and YAML merge checked by script.
-- Two focused Gemini 3.8 Flash reviewers returned document findings; parent adjudication/fixes recorded.
-- Selected sizing/scoring/stop arithmetic independently calculated. No threshold weakened for a passing example.
+## Verified milestone evidence
+
+### M0 (Commit 931e7ff)
+- Sources hashed/preserved in SOURCE_MANIFEST.json.
+- Bounded pyproject.toml & requirements.txt using Python 3.11.
+- Contract freeze in models/contracts.py & models/interfaces.py.
+- Test suite: 10 safety/contract smoke tests green.
+
+### M1
+- Typed settings in config.py with Pydantic v2 (extra="forbid").
+- Recursive env interpolation (${VAR} and ${VAR:-default}).
+- Aggregated error reporting (ConfigValidationError).
+- Dual opt-in enforcement for live mode (AEGIS_LIVE_CONFIRM + keys/RPCs).
+- Injectable SystemClock and FakeClock in utils/clock.py.
+- Strict address normalization for EVM and Solana in utils/address.py.
+- JSON logging with redaction filter in utils/logging.py.
+- Test suite: 27 tests green (pytest 27 passed).
+- Lint and type checks: ruff and strict mypy clean.
 
 ## Last gate output
-Document checks: see reviews/DOCUMENT_VALIDATION.json (PASS).
-Application gates G0–G11: NOT RUN. No application implementation/test suite exists yet.
-Code review: NOT PERFORMED; current reviews concern the specification only.
+- M0 checks: ruff, mypy, pytest (10 passed)
+- M1 checks: ruff, mypy, pytest (27 passed)
 
 ## Next build action
-Begin M0 using the complete SPEC.md: environment/dependencies, typed contract freeze and
-real test-first safety/interface smoke tests. Do not confuse documentation completion with M0 green.
+Implement M2: Pydantic models and same-pool normalization (SPEC §5, §§7.2, 11) using strict TDD.
