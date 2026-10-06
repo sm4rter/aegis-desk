@@ -1,0 +1,575 @@
+{
+  "metadata": {
+    "report_title": "AEGIS Public Provider & Chain-Adapter Contracts Discovery",
+    "date": "2026-10-06",
+    "observed_at_utc": "2026-10-06T22:00:00Z",
+    "specification_version": "v2",
+    "authoritative_spec": "/Users/johan/Documents/moneybot/aegis_desk/SPEC.md",
+    "scope": "Independent, bounded provider and protocol discovery for AEGIS M4-M13",
+    "delivered_artifacts": [
+      "reviews/provider_contracts_corrections.md",
+      "reviews/provider_contracts_corrections.json"
+    ]
+  },
+  "providers": {
+    "geckoterminal": {
+      "name": "GeckoTerminal API v2",
+      "base_url": "https://api.geckoterminal.com/api/v2",
+      "official_docs_url": "https://api.geckoterminal.com/docs/index.html",
+      "swagger_spec_url": "https://api.geckoterminal.com/docs/v2/swagger.json",
+      "auth": {
+        "required": false,
+        "type": "none_for_public_tier",
+        "notes": "Public free tier does not require an API key; optional CoinGecko Demo/Pro key via x-cg-demo-api-key / x-cg-pro-api-key headers for higher rate limits."
+      },
+      "rate_limits": {
+        "docs_stated_per_minute": 10,
+        "spec_config_per_minute": 25,
+        "http_status_on_limit": 429
+      },
+      "networks_supported": {
+        "solana": "solana",
+        "base": "base",
+        "bsc": "bsc"
+      },
+      "endpoints": {
+        "new_pools": {
+          "method": "GET",
+          "path": "/networks/{network}/new_pools",
+          "params": {
+            "page": "integer (1-based)",
+            "include": "base_token,quote_token,dex (optional)",
+            "include_gt_community_data": "boolean (optional)"
+          },
+          "probe_observed": {
+            "date": "2026-10-06",
+            "http_status": 200,
+            "pools_per_page": 20
+          }
+        },
+        "trending_pools": {
+          "method": "GET",
+          "path": "/networks/{network}/trending_pools",
+          "params": {
+            "page": "integer (1-based)",
+            "duration": "24h (default)"
+          },
+          "probe_observed": {
+            "date": "2026-10-06",
+            "http_status": 200,
+            "pools_per_page": 20
+          }
+        },
+        "top_volume_pools": {
+          "method": "GET",
+          "path": "/networks/{network}/pools",
+          "params": {
+            "page": "integer (1-based)",
+            "sort": "h24_volume_usd_desc"
+          },
+          "probe_observed": {
+            "date": "2026-10-06",
+            "http_status": 200,
+            "pools_per_page": 20
+          }
+        }
+      },
+      "schema_format": "JSON:API v1.0 ({ data: [...], included: [...] })",
+      "key_attribute_types": {
+        "name": "string",
+        "address": "string (pool address)",
+        "pool_created_at": "ISO 8601 UTC string (e.g. 2026-10-06T21:50:05Z)",
+        "base_token_price_usd": "string (decimal) or null",
+        "reserve_in_usd": "string (decimal) or null",
+        "fdv_usd": "string (decimal) or null",
+        "market_cap_usd": "string (decimal) or null",
+        "volume_usd": "dict[str, string|null] with keys m5, m15, m30, h1, h6, h24",
+        "transactions": "dict[str, dict[str, int]] with keys m5, m15, m30, h1, h6, h24 containing buys, sells, buyers, sellers",
+        "price_change_percentage": "dict[str, string|null] with keys m5, h1, h6, h24"
+      },
+      "identity_extraction_notes": "Token IDs in relationships.base_token.data.id follow format '{network}_{address}' (e.g. 'solana_7wur...'). Must strip network prefix to obtain canonical mint/contract address.",
+      "spec_markers": [
+        "[[S0-SOURCES]]",
+        "[[S1-PROVENANCE]]",
+        "[[S1-UNITS]]",
+        "[[S1-REQUIRED]]"
+      ],
+      "test_fixtures_recommended": [
+        "fixtures/geckoterminal_new_pools_solana.json",
+        "fixtures/geckoterminal_trending_pools_base.json",
+        "fixtures/geckoterminal_malformed_iso_date.json"
+      ]
+    },
+    "dexscreener": {
+      "name": "DexScreener API",
+      "base_url": "https://api.dexscreener.com",
+      "official_docs_url": "https://docs.dexscreener.com",
+      "auth": {
+        "required": false,
+        "type": "none",
+        "notes": "Completely free public read-only API; no API key or credentials supported."
+      },
+      "rate_limits": {
+        "profiles_per_minute": 60,
+        "tokens_per_minute": 300,
+        "spec_config_profiles_per_minute": 50,
+        "spec_config_tokens_per_minute": 240,
+        "http_status_on_limit": 429
+      },
+      "endpoints": {
+        "latest_profiles": {
+          "method": "GET",
+          "path": "/token-profiles/latest/v1",
+          "probe_observed": {
+            "date": "2026-10-06",
+            "http_status": 200,
+            "count": 30,
+            "item_fields": [
+              "url",
+              "chainId",
+              "tokenAddress",
+              "icon",
+              "header",
+              "description",
+              "links"
+            ]
+          },
+          "critical_limitation": "Profiles contain team metadata/social links only; they DO NOT contain pool metrics, liquidity, volume, price, or pairCreatedAt."
+        },
+        "token_batching": {
+          "method": "GET",
+          "path_chain_specific": "/tokens/v1/{chainId}/{tokenAddresses}",
+          "path_multi_chain": "/latest/dex/tokens/{tokenAddresses}",
+          "batch_size_cap": 30,
+          "probe_observed": {
+            "date": "2026-10-06",
+            "http_status": 200,
+            "response_shape": "direct list on /tokens/v1/{chainId}/{addresses}; dict with 'pairs' key on /latest/dex/tokens/{addresses}"
+          }
+        }
+      },
+      "key_attribute_types": {
+        "pairAddress": "string",
+        "baseToken": "{ address: str, name: str, symbol: str }",
+        "quoteToken": "{ address: str, name: str, symbol: str }",
+        "pairCreatedAt": "integer milliseconds since unix epoch (e.g. 1750324683000)",
+        "priceUsd": "string (decimal) or null",
+        "liquidity": "{ usd: float, base: float, quote: float }",
+        "volume": "{ m5: float, h1: float, h6: float, h24: float }",
+        "txns": "{ m5: { buys: int, sells: int }, h1: ..., h24: ... }",
+        "priceChange": "{ m5: float, h1: float, h6: float, h24: float }"
+      },
+      "units_normalization": "pairCreatedAt MUST be converted from milliseconds to seconds (/ 1000) or parsed into timezone-aware UTC datetime. Do not treat milliseconds as seconds.",
+      "spec_markers": [
+        "[[S0-SOURCES]]",
+        "[[S1-PROVENANCE]]",
+        "[[S1-UNITS]]",
+        "[[S1-REQUIRED]]"
+      ],
+      "test_fixtures_recommended": [
+        "fixtures/dexscreener_profiles_latest.json",
+        "fixtures/dexscreener_tokens_solana_batch.json",
+        "fixtures/dexscreener_tokens_envelope_pairs.json"
+      ]
+    },
+    "goplus": {
+      "name": "GoPlus Security API",
+      "base_url": "https://api.gopluslabs.io/api/v1",
+      "official_docs_url": "https://docs.gopluslabs.io/reference/tokensecurityusingget_1",
+      "auth": {
+        "required": false,
+        "type": "optional_bearer_token",
+        "notes": "Public free tier functions without an Authorization header; access_token is optional for higher tier limits."
+      },
+      "rate_limits": {
+        "spec_config_per_minute": 30,
+        "http_status_on_limit": 429
+      },
+      "supported_chains": {
+        "base": "8453",
+        "bsc": "56"
+      },
+      "endpoints": {
+        "token_security": {
+          "method": "GET",
+          "path": "/token_security/{chain_id}",
+          "query_params": {
+            "contract_addresses": "comma-separated token contract addresses"
+          },
+          "probe_observed": {
+            "date": "2026-10-06",
+            "http_status": 200,
+            "response_code": 1,
+            "envelope": "{ code: 1, message: 'OK', result: { '<lowercase_address>': { ... } } }"
+          }
+        }
+      },
+      "field_semantics_and_units": {
+        "address_key": "Addresses in the 'result' dictionary are normalized to lowercase.",
+        "boolean_flags": "Strings '0' (false) and '1' (true), or null/None when absent.",
+        "taxes": "Strings representing ratio in [0, 1], e.g. '0.1' = 10%, '1' = 100% or unsellable. Null when not in DEX.",
+        "open_source": "is_open_source: '1' if verified, '0' or null if unverified."
+      },
+      "fatal_flags_mapping": {
+        "is_honeypot": "Triggers immediate token rejection: honeypot",
+        "cannot_buy": "Triggers immediate rejection: transfer_restriction",
+        "cannot_sell_all": "Triggers immediate rejection: transfer_restriction",
+        "is_blacklisted": "Triggers immediate rejection: transfer_restriction",
+        "is_whitelisted": "Triggers immediate rejection: transfer_restriction",
+        "transfer_pausable": "Triggers immediate rejection: transfer_restriction",
+        "trading_cooldown": "Triggers immediate rejection: transfer_restriction",
+        "slippage_modifiable": "Triggers immediate rejection: transfer_restriction",
+        "personal_slippage_modifiable": "Triggers immediate rejection: transfer_restriction",
+        "hidden_owner": "Triggers immediate rejection: transfer_restriction",
+        "owner_change_balance": "Triggers immediate rejection: transfer_restriction",
+        "selfdestruct": "Triggers immediate rejection: transfer_restriction",
+        "can_take_back_ownership": "Triggers immediate rejection: transfer_restriction"
+      },
+      "spec_markers": [
+        "[[S2-EVM-SECURITY]]",
+        "[[S2-API-LIMITS]]"
+      ],
+      "test_fixtures_recommended": [
+        "fixtures/goplus_token_security_bsc_clean.json",
+        "fixtures/goplus_token_security_honeypot_flags.json",
+        "fixtures/goplus_token_security_malformed_envelope.json"
+      ]
+    },
+    "honeypot_is": {
+      "name": "Honeypot.is API v2",
+      "base_url": "https://api.honeypot.is",
+      "official_docs_url": "https://docs.honeypot.is/ishoneypot",
+      "auth": {
+        "required": false,
+        "type": "optional_api_key_header",
+        "notes": "Public free requests function without X-API-KEY; commercial high-throughput requires X-API-KEY header."
+      },
+      "rate_limits": {
+        "spec_config_per_minute": 30,
+        "http_status_on_limit": 429
+      },
+      "supported_chains": {
+        "base": 8453,
+        "bsc": 56,
+        "ethereum": 1
+      },
+      "endpoints": {
+        "is_honeypot": {
+          "method": "GET",
+          "path": "/v2/IsHoneypot",
+          "query_params": {
+            "address": "contract address (e.g. 0x...)",
+            "chainID": "integer chain id (8453 for Base, 56 for BSC)"
+          },
+          "probe_observed": {
+            "date": "2026-10-06",
+            "http_status": 200,
+            "response_keys": [
+              "token",
+              "withToken",
+              "summary",
+              "simulationSuccess",
+              "honeypotResult",
+              "simulationResult",
+              "holderAnalysis",
+              "flags",
+              "contractCode",
+              "chain",
+              "router",
+              "pair",
+              "pairAddress"
+            ]
+          }
+        }
+      },
+      "field_semantics_and_units": {
+        "honeypotResult": "{ isHoneypot: boolean, honeypotReason: string|null }",
+        "simulationResult": "{ buyTax: float/int, sellTax: float/int, transferTax: float/int, buyGas: str, sellGas: str }",
+        "tax_units": "Numbers representing percentage (0 to 100), e.g. 5.0 means 5%. Must divide by 100 to compare with max_buy_tax (0.05).",
+        "contractCode": "{ openSource: boolean, rootOpenSource: boolean, isProxy: boolean, hasProxyCalls: boolean }"
+      },
+      "spec_markers": [
+        "[[S2-EVM-SECURITY]]",
+        "[[S2-API-LIMITS]]"
+      ],
+      "test_fixtures_recommended": [
+        "fixtures/honeypot_is_clean_token.json",
+        "fixtures/honeypot_is_detected_honeypot.json",
+        "fixtures/honeypot_is_high_tax.json"
+      ]
+    },
+    "solana_holders_coverage": {
+      "name": "Solana Owner/Holder Concentration Discovery",
+      "rpc_method": "getTokenLargestAccounts",
+      "official_docs_url": "https://solana.com/docs/rpc/http/gettokenlargestaccounts",
+      "auth": {
+        "required": false,
+        "notes": "Public standard RPC does not require auth, but public mainnet-beta endpoint returns HTTP 429 immediately under unauthenticated traffic."
+      },
+      "coverage_limitations": {
+        "account_vs_owner": "getTokenLargestAccounts returns at most top 20 TOKEN ACCOUNTS, not wallet owners. SPL Token accounts have separate owners stored in account data at byte offset 32..64. Sampling the top 20 accounts does not guarantee complete owner concentration.",
+        "wallet_splitting": "One economic entity can split balances across unlimited token accounts, rendering account-level ranking ineffective for detecting owner-level rugs.",
+        "rpc_bounds": "getProgramAccounts on public RPC nodes is rate-limited, times out, or fails due to resource exhaustion on high-holder mints. Token-2022 account sizes vary by extension.",
+        "indexed_provider_requirement": "Complete owner concentration requires an indexed holder distribution API (e.g. Helius, Shyft, Birdeye) or exhaustive paginated token account enumeration.",
+        "spec_compliance_rule": "Under unauthenticated or public RPC conditions where complete owner aggregation cannot be verified within the cycle budget, the system MUST return transient data_unavailable. It must NEVER label a 20-account sample as complete distribution."
+      },
+      "spec_markers": [
+        "[[S2-HOLDERS]]",
+        "[[S2-HOLDERS-COVERAGE]]"
+      ],
+      "test_fixtures_recommended": [
+        "fixtures/solana_token_largest_accounts_sample.json",
+        "fixtures/solana_owner_aggregated_concentration.json"
+      ]
+    },
+    "jupiter": {
+      "name": "Jupiter Aggregator API",
+      "official_docs_url": "https://developers.jup.ag/docs/api-reference/swap/v1/quote",
+      "changelog_url": "https://developers.jup.ag/changelog/developer-platform",
+      "openapi_spec_url": "https://raw.githubusercontent.com/jup-ag/docs/02873a0f/openapi/swap.yaml",
+      "endpoint_status": {
+        "legacy_config_url": "https://quote-api.jup.ag/v6",
+        "legacy_probe_observed": {
+          "date": "2026-10-06",
+          "dns_status": "NXDOMAIN (DNS error: nodename nor servname provided, or not known)",
+          "availability": "UNAVAILABLE"
+        },
+        "official_current_endpoints": {
+          "free_tier": "https://lite-api.jup.ag/swap/v1",
+          "paid_tier": "https://api.jup.ag/swap/v1"
+        },
+        "lite_probe_observed": {
+          "date": "2026-10-06",
+          "http_status": 200,
+          "availability": "OPERATIONAL"
+        }
+      },
+      "auth": {
+        "quote_api_jup_ag": "UNAVAILABLE (decommissioned hostname)",
+        "lite_api_jup_ag": "No API key required (rate-limited public tier)",
+        "api_jup_ag": "x-api-key header required for production plans"
+      },
+      "rate_limits": {
+        "spec_config_per_minute": 50,
+        "http_status_on_limit": 429
+      },
+      "schemas": {
+        "quote": {
+          "method": "GET",
+          "path": "/swap/v1/quote (or legacy /v6/quote where supported)",
+          "params": {
+            "inputMint": "base58 mint address",
+            "outputMint": "base58 mint address",
+            "amount": "integer in smallest atomic units (lamports/base units)",
+            "slippageBps": "integer basis points (e.g. 50 = 0.5%)",
+            "swapMode": "ExactIn | ExactOut (default: ExactIn)"
+          },
+          "response_fields": {
+            "inputMint": "str",
+            "inAmount": "str (atomic units)",
+            "outputMint": "str",
+            "outAmount": "str (atomic units)",
+            "otherAmountThreshold": "str (minimum output amount after slippage)",
+            "priceImpactPct": "str (decimal percentage)",
+            "routePlan": "list[RoutePlanStep]"
+          }
+        },
+        "swap": {
+          "method": "POST",
+          "path": "/swap/v1/swap (or legacy /v6/swap)",
+          "request_body": {
+            "userPublicKey": "base58 wallet address",
+            "quoteResponse": "QuoteResponse object",
+            "wrapAndUnwrapSol": "boolean (default: true)",
+            "prioritizationFeeLamports": "integer or object with priorityLevelWithMaxLamports / jitoTipLamports",
+            "dynamicComputeUnitLimit": "boolean (default: false, but true is recommended)"
+          },
+          "response_body": {
+            "swapTransaction": "string (base64-encoded serialized VersionedTransaction)",
+            "lastValidBlockHeight": "integer uint64",
+            "prioritizationFeeLamports": "integer uint64"
+          }
+        }
+      },
+      "spec_compliance_guidance": "Online selfcheck must discover DNS failure of quote-api.jup.ag without silently rewriting config.yaml. In live execution, missing route blocks entry.",
+      "spec_markers": [
+        "[[E-SOL-QUOTE]]",
+        "[[E-SOL-SIGN]]"
+      ],
+      "test_fixtures_recommended": [
+        "fixtures/jupiter_v1_quote_sol_usdc.json",
+        "fixtures/jupiter_v1_swap_response.json",
+        "fixtures/jupiter_unresolvable_endpoint_error.json"
+      ]
+    },
+    "jito": {
+      "name": "Jito Block Engine JSON-RPC API",
+      "base_url": "https://mainnet.block-engine.jito.wtf/api/v1/bundles",
+      "official_docs_url": "https://docs.jito.wtf/lowlatencytxnsend/",
+      "auth": {
+        "required": false,
+        "type": "none_for_json_rpc",
+        "notes": "Public Block Engine JSON-RPC bundle submission and tip account lookup require no authentication headers."
+      },
+      "rate_limits": {
+        "spec_config_per_minute": 50,
+        "http_status_on_limit": 429
+      },
+      "methods": {
+        "getTipAccounts": {
+          "method": "POST",
+          "rpc_method": "getTipAccounts",
+          "params": [],
+          "probe_observed": {
+            "date": "2026-10-06",
+            "http_status": 200,
+            "result_accounts": [
+              "HFqU5x63VTqvQss8hp11i4wVV8bD44PvwucfZ2bU7gRe",
+              "96gYZGLnJYVFmbjzopPSU6QiEV5fGqZNyN9nmNhvrZU5",
+              "Cw8CFyM9FkoMi7K7Crf6HNQqf4uEMzpKw6QNghXLvLkY",
+              "DfXygSm4jCyNCybVYYK6DwvWqjKee8pbDmJGcLWNDXjh",
+              "DttWaMuVvTiduZRnguLF7jNxTgiMBZ1hyAumKUiL2KRL",
+              "3AVi9Tg9Uo68tJfuvoKvqKNWKkC5wPdSSdeBnizKZ6jT",
+              "ADaUMid9yfUytqMBgopwjb2DTLSokTSzL1zt6iGPaS49",
+              "ADuUkR4vqLUMWXxW9gh6D6L8pMSawimctcNZ5pGwDcEt"
+            ]
+          }
+        },
+        "sendBundle": {
+          "method": "POST",
+          "rpc_method": "sendBundle",
+          "params": "[[\"<base64_or_base58_tx_1>\", ...], { \"encoding\": \"base64\" }]",
+          "bundle_size_max": 5,
+          "returns": "bundle_id string"
+        },
+        "getBundleStatuses": {
+          "method": "POST",
+          "rpc_method": "getBundleStatuses",
+          "params": "[[\"<bundle_id_1>\", ...]]",
+          "returns": "{ context: { slot: int }, value: [{ bundle_id: str, transactions: [...], slot: int, confirmation_status: str, err: object }] }"
+        }
+      },
+      "protocol_invariants": {
+        "tip_instruction": "A SOL transfer instruction to one of the 8 verified tip accounts returned by getTipAccounts.",
+        "tip_bounds": "Tip lamports must fall strictly within [execution.solana.jito_tip_sol.min, execution.solana.jito_tip_sol.max] in lamports (e.g. 0.001 SOL = 1,000,000 lamports).",
+        "bundle_acceptance_vs_confirmation": "Bundle acceptance by Block Engine is NOT on-chain confirmation. Transactions must still be verified as confirmed/finalized via Solana RPC."
+      },
+      "spec_markers": [
+        "[[E-SOL-FEES]]",
+        "[[E-SOL-PRIVATE]]"
+      ],
+      "test_fixtures_recommended": [
+        "fixtures/jito_get_tip_accounts.json",
+        "fixtures/jito_send_bundle_response.json",
+        "fixtures/jito_get_bundle_statuses_landed.json"
+      ]
+    },
+    "solana_adapter": {
+      "name": "Solana Transaction Construction, Deserialization & Confirmation",
+      "sdk_libraries": [
+        "solders",
+        "solana-py"
+      ],
+      "auth": {
+        "required": false,
+        "notes": "RPC requires network connectivity; transactions signed locally with throwaway Keypair."
+      },
+      "transaction_structure": {
+        "type": "VersionedTransaction (v0)",
+        "serialization": "solders.transaction.VersionedTransaction.from_bytes(raw_bytes)",
+        "message_inspection": {
+          "header": "num_required_signatures, num_readonly_signed_accounts, num_readonly_unsigned_accounts",
+          "static_account_keys": "list of Pubkey",
+          "recent_blockhash": "Hash",
+          "compiled_instructions": "list of CompiledInstruction (program_id_index, accounts, data)",
+          "address_table_lookups": "list of MessageAddressTableLookup"
+        }
+      },
+      "validation_before_signing": [
+        "Signer public key matches local wallet public key",
+        "Payer matches local wallet public key",
+        "Instruction program IDs restricted to allowed set (System, Token, Token-2022, ATA, Jupiter, Jito Tip)",
+        "No unexpected token approvals, authority transfers, or close-account instructions",
+        "Recent blockhash is fresh and valid from RPC"
+      ],
+      "confirmation_lifecycle": {
+        "poll_method": "getSignatureStatuses([signature], { searchTransactionHistory: true })",
+        "confirmation_target": "confirmed (or finalized)",
+        "expiration_check": "Compare current block height from getBlockHeight() against lastValidBlockHeight from getLatestBlockhash(). If block height exceeds lastValidBlockHeight and signature is unknown, transaction is definitively expired.",
+        "fill_verification": "Inspect meta.preTokenBalances vs meta.postTokenBalances and meta.preBalances vs meta.postBalances from getTransaction(signature, { maxSupportedTransactionVersion: 0 }) to record exact executed quantities."
+      },
+      "spec_markers": [
+        "[[E-SOL-SIGN]]",
+        "[[E-SOL-PRIVATE]]",
+        "[[E-SOL-RETRIES]]"
+      ],
+      "test_fixtures_recommended": [
+        "fixtures/solana_versioned_transaction_bytes.b64",
+        "fixtures/solana_signature_status_confirmed.json",
+        "fixtures/solana_get_transaction_meta_fill.json"
+      ]
+    },
+    "web3_evm_adapter": {
+      "name": "Web3 v7 EVM V2 Router & Nonce Adapter",
+      "sdk_library": "web3.py v7 (AsyncWeb3, AsyncHTTPProvider)",
+      "supported_networks": {
+        "base": {
+          "chain_id": 8453,
+          "router": "0x4752ba5DBc23f44D87826276BF6Fd6b1C372aD24",
+          "factory": "0x8909Dc15e40173Ff4699343b6eB8132c65e18eC6",
+          "wrapped_native": "0x4200000000000000000000000000000000000006",
+          "middleware": "Standard AsyncWeb3"
+        },
+        "bsc": {
+          "chain_id": 56,
+          "router": "0x10ED43C718714eb63d5aA57B78B54704E256024E",
+          "factory": "0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73",
+          "wrapped_native": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+          "middleware": "ExtraDataToPOAMiddleware (Web3 v7 unified POA middleware, layer=0)"
+        }
+      },
+      "router_interfaces": {
+        "identity_verification": [
+          "router.functions.WETH().call() == wrapped_native",
+          "router.functions.factory().call() == factory",
+          "factory.functions.getPair(token, wrapped_native).call() != ZERO_ADDRESS"
+        ],
+        "token_approval": {
+          "interface": "IERC20.approve(router_address, exact_raw_amount)",
+          "rule": "Strictly bounded allowance; never unlimited (type(uint256).max) approval."
+        },
+        "swap_methods": {
+          "buy": "swapExactETHForTokensSupportingFeeOnTransferTokens(amountOutMin, [WETH, token], recipient, deadline)",
+          "sell": "swapExactTokensForETHSupportingFeeOnTransferTokens(amountIn, amountOutMin, [token, WETH], recipient, deadline)"
+        }
+      },
+      "nonce_and_replacement_contract": {
+        "nonce_mutex": "Per-network strict sequential nonce lock to prevent concurrent gaps.",
+        "replacement_rules": {
+          "condition": "Transaction remains unmined past receipt_timeout_seconds.",
+          "nonce": "MUST reuse exact same nonce as original stuck transaction.",
+          "fee_bump": "Gas fee increased by at least stuck_tx_fee_bump_pct (25%) on maxFeePerGas / maxPriorityFeePerGas (or legacy gasPrice).",
+          "max_replacements": "Bounded by execution.evm.max_replacements (3).",
+          "accounting": "Replacement hash stored in hash chain. Confirmed receipt on ANY hash in chain fulfills the intent; never book multiple fills."
+        }
+      },
+      "receipt_and_confirmation": {
+        "polling": "eth.get_transaction_receipt(tx_hash)",
+        "success_status": "receipt.status == 1",
+        "confirmations": "latest_block - receipt.blockNumber + 1 >= execution.evm.receipt_confirmations (3)"
+      },
+      "spec_markers": [
+        "[[E-EVM-VERIFY]]",
+        "[[E-EVM-PRIVATE]]",
+        "[[E-EVM-TX]]",
+        "[[E-EVM-NONCE]]",
+        "[[E-EVM-EXIT]]"
+      ],
+      "test_fixtures_recommended": [
+        "fixtures/evm_v2_router_abi.json",
+        "fixtures/evm_tx_receipt_success.json",
+        "fixtures/evm_replacement_tx_chain.json"
+      ]
+    }
+  }
+}
