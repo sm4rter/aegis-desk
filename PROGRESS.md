@@ -4,8 +4,8 @@ Status: M0 and M1 implemented and verified green.
 
 - [x] M0 — Intake, SPEC/source preservation, git ignore, Python/venv/dependency setup, contract/config freeze; §§2–4, 11–12
 - [x] M1 — Typed settings, env interpolation, clocks, addresses, redacted logging; §4.4, §12
-- [ ] M2 — Pydantic models and same-pool normalization; §5, §§7.2, 11
-- [ ] M3 — Database, Book, exact ledger, benches, migrations; §6, §§8.1–8.3, 9.3, 12.2
+- [x] M2 — Pydantic models and same-pool normalization; §5, §§7.2, 11
+- [x] M3 — Database, Book, exact ledger, benches, migrations; §6, §§8.1–8.3, 9.3, 12.2
 - [ ] M4 — Shared HTTP, retry, buckets, market ingestion; §4.4, §7.1
 - [ ] M5 — Arithmetic and chain security/RPC adapters; §§7.3–7.4
 - [ ] M6 — Cocoon providers and heuristics; §7.5
@@ -19,27 +19,38 @@ Status: M0 and M1 implemented and verified green.
 - [ ] M14 — Independent code/alignment/security review, fixes, docs, lockfile and final gates; §§13–15, Appendix C
 
 ## Verified milestone evidence
-
-### M0 (Commit 931e7ff)
-- Sources hashed/preserved in SOURCE_MANIFEST.json.
-- Bounded pyproject.toml & requirements.txt using Python 3.11.
-- Contract freeze in models/contracts.py & models/interfaces.py.
-- Test suite: 10 safety/contract smoke tests green.
-
-### M1
-- Typed settings in config.py with Pydantic v2 (extra="forbid").
-- Recursive env interpolation (${VAR} and ${VAR:-default}).
-- Aggregated error reporting (ConfigValidationError).
-- Dual opt-in enforcement for live mode (AEGIS_LIVE_CONFIRM + keys/RPCs).
-- Injectable SystemClock and FakeClock in utils/clock.py.
-- Strict address normalization for EVM and Solana in utils/address.py.
-- JSON logging with redaction filter in utils/logging.py.
-- Test suite: 27 tests green (pytest 27 passed).
-- Lint and type checks: ruff and strict mypy clean.
-
-## Last gate output
-- M0 checks: ruff, mypy, pytest (10 passed)
-- M1 checks: ruff, mypy, pytest (27 passed)
-
-## Next build action
-Implement M2: Pydantic models and same-pool normalization (SPEC §5, §§7.2, 11) using strict TDD.
+ 
+ ### M0 (Commit 931e7ff)
+ - Sources hashed/preserved in SOURCE_MANIFEST.json.
+ - Bounded pyproject.toml & requirements.txt using Python 3.11.
+ - Contract freeze in models/contracts.py & models/interfaces.py.
+ - Test suite: 10 safety/contract smoke tests green.
+ 
+ ### M1
+ - Typed settings in config.py with Pydantic v2 (extra="forbid").
+ - Recursive env interpolation (${VAR} and ${VAR:-default}).
+ - Aggregated error reporting (ConfigValidationError).
+ - Dual opt-in enforcement for live mode (AEGIS_LIVE_CONFIRM + keys/RPCs).
+ - Injectable SystemClock and FakeClock in utils/clock.py.
+ - Strict address normalization for EVM and Solana in utils/address.py.
+ - JSON logging with redaction filter in utils/logging.py.
+ - Test suite: 27 tests green (pytest 27 passed).
+ - Lint and type checks: ruff and strict mypy clean.
+ 
+ ### M2
+ - Pydantic models in models/schemas.py (RawPool, NormalizedToken, SocialProfile, JudgeVerdict, Candidate, Position, Fill, Trade).
+ - Stage 1 normalization with fallback from secondary payload, calculating age and imbalances.
+ - Tests cover missing fields and type correctness.
+ 
+ ### M3
+ - SQLite exact ledger with WAL mode and idempotent migrations (SCHEMA_V1, SCHEMA_V2).
+ - Book class handles single-writer atomic operations via asyncio.Lock.
+ - Position reservation (try_reserve_position), CAS (cas_stage) and atomic close (close_position).
+ - Bench tokens by tier (permanent, medium, floating) and zero-cost batch queries (benched_among).
+ - Test suite confirms atomic isolation and pnl calculation.
+ 
+ ## Last gate output
+ - M0-M3 checks: ruff, mypy, pytest (42 passed)
+ 
+ ## Next build action
+ Implement M4: Shared HTTP, retry, buckets, market ingestion (SPEC §4.4, §7.1).
