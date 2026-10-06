@@ -38,3 +38,35 @@ async def test_http_retry_5xx() -> None:
     finally:
         await client.close()
         await runner.cleanup()
+
+
+@pytest.mark.asyncio
+async def test_token_bucket_with_fake_clock():
+    from utils.clock import FakeClock
+    from utils.ratelimit import TokenBucket
+
+    clock = FakeClock(initial_monotonic=0.0)
+    # 60 per minute = 1 per second, capacity = 1
+    bucket = TokenBucket(rate_per_minute=60, capacity=1.0, clock=clock)
+
+    # First acquire should succeed immediately (takes 1 initial token)
+    task1 = asyncio.create_task(bucket.acquire())
+    await asyncio.sleep(0)  # yield to loop
+    assert task1.done()
+    await task1
+
+    # Second acquire should wait because tokens = 0
+    task2 = asyncio.create_task(bucket.acquire())
+    await asyncio.sleep(0)
+    assert not task2.done()
+
+    # Advance clock by 0.5s -> still not enough (needs 1.0s)
+    clock.advance(0.5)
+    await asyncio.sleep(0)
+    assert not task2.done()
+
+    # Advance clock by another 0.5s (total 1.0s elapsed) -> now task2 should complete
+    clock.advance(0.5)
+    await asyncio.sleep(0)
+    assert task2.done()
+    await task2
