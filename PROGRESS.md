@@ -11,7 +11,7 @@ Status: M0 and M1 implemented and verified green.
 - [x] M6 — Cocoon providers and heuristics; §7.5
 - [x] M7 — Judge and picker; §§7.6–7.7
 - [x] M8 — Bankroll/sizing/preflight/PaperExecutor; §§8.1–8.3
-- [ ] M9 — Solana live adapter against fakes; §8.4
+- [x] M9 — Solana live adapter against fakes; §8.4
 - [ ] M10 — EVM live adapter against fakes; §8.5
 - [ ] M11 — Price feed/risk state machine; §9
 - [ ] M12 — Recovery/breakers/alerts/supervision/CLI; §10, §12.3
@@ -87,4 +87,16 @@ Status: M0 and M1 implemented and verified green.
 - Book position reservation with ReservationRequest, atomic intent state transitions (CREATED -> SUBMITTED -> CONFIRMED), and idempotent fill accounting (§8.2).
 - PaperExecutor and Executor facade (§8.3) with synthetic tx identities, simulated slippage, network cost accounting, and strict intent persistence ordering before submission.
 - TDD verified: 198 tests pass cleanly.
+
+### M9
+- Implemented `SolanaAdapter` conforming to `ExecutionAdapters` Protocol (§8.4).
+- Real SDK versioned transaction compilation, inspection, and signing with throwaway keypair using `solders` (`[[E-SOL-SIGN]]`).
+- Hostile instruction rejection: unpermitted programs, token approvals (`Approve`/`ApproveChecked`), authority changes (`SetAuthority`), and account closures (`CloseAccount`).
+- Verified priority fee estimation from RPC percentile and Jito tip inclusion targeting verified tip accounts (`[[E-SOL-FEES]]`).
+- Private-only Jito bundle compilation and submission (`sendBundle`) for entries; tracks both signature and bundle_id; derives exact fill and executed units from balance deltas (`[[E-SOL-PRIVATE]]`).
+- Retries, RPC-429 handling, and blockhash expiration ambiguity (`[[E-SOL-RETRIES]]`): HTTP 429 returns transient backoff; blockhash expiration with unknown signature produces `SUBMITTED_UNKNOWN` without presuming never-executed history. Public fallback permitted strictly for exits after configured failures, never for entries.
+- `SolanaRouteProvider` with Jupiter quote parsing, price impact enforcement, missing route gating, and truthful online endpoint failure discovery without silent config mutations (`[[E-SOL-QUOTE]]`).
+- Isolated test transport `FakeRpcClient` ensuring no mainnet broadcast.
+- TDD verified: 211 tests pass cleanly.
+
 
