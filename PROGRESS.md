@@ -12,7 +12,7 @@ Status: M0 and M1 implemented and verified green.
 - [x] M7 — Judge and picker; §§7.6–7.7
 - [x] M8 — Bankroll/sizing/preflight/PaperExecutor; §§8.1–8.3
 - [x] M9 — Solana live adapter against fakes; §8.4
-- [ ] M10 — EVM live adapter against fakes; §8.5
+- [x] M10 — EVM live adapter against fakes; §8.5
 - [ ] M11 — Price feed/risk state machine; §9
 - [ ] M12 — Recovery/breakers/alerts/supervision/CLI; §10, §12.3
 - [ ] M13 — Full pipeline integration and simulation; §§7–13
@@ -100,3 +100,14 @@ Status: M0 and M1 implemented and verified green.
 - TDD verified: 211 tests pass cleanly.
 
 
+
+### M10
+- Implemented `EvmAdapter` conforming to `ExecutionAdapters` Protocol (§8.5).
+- Web3-v7 V2 EVM adapter with router checks and chain verifications `[[E-EVM-VERIFY]]`.
+- Live entries require a verified private RPC route `[[E-EVM-PRIVATE]]`.
+- Strict EVM transactions built using exact router ABI (UniswapV2/PancakeSwapV2), signing with throwaway key, and entry_slippage_bps bounds `[[E-EVM-TX]]`.
+- Bounded token approvals implemented.
+- Strict nonce serialization `[[E-EVM-NONCE]]` with concurrent lock logic.
+- Replacements via `replace_stuck_transaction` allowing exact SAME nonce bumps capped at `max_replacements`.
+- Receipt depth confirmation logic `[[E-EVM-EXIT]]` and revert (status=0) checks implemented truthfully.
+- Strict TDD verified: 18 dedicated tests pass cleanly; total test suite 229 tests green.
