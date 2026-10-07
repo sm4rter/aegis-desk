@@ -151,9 +151,10 @@ async def test_executor_facade_mandatory_ordering_I_OWNERSHIP(
         return SignedPayload(
             intent_id=req.intent_id,
             network=req.network,
-            tx_hash="tx_test",
-            signed_bytes=b"bytes",
-            fingerprint="fp_test",
+            tx_hash="fake_hash",
+            signed_bytes=b"fake_bytes",
+            fingerprint="fake_fp",
+            nonce_or_blockhash="101",
             blockhash_or_nonce_valid=True,
             verified_recipients=[],
             route_identity="jupiter",
@@ -197,12 +198,13 @@ async def test_executor_facade_persistence_failure_blocks_submission_I_OWNERSHIP
     mock_adapters.prepare_and_sign.return_value = SignedPayload(
         intent_id=dummy_request.intent_id,
         network=dummy_request.network,
-        tx_hash="tx_test",
-        signed_bytes=b"bytes",
-        fingerprint="fp_test",
+        tx_hash="fake_hash",
+        signed_bytes=b"fake_bytes",
+        fingerprint="fake_fp",
+        nonce_or_blockhash="101",
         blockhash_or_nonce_valid=True,
         verified_recipients=[],
-        route_identity="jupiter",
+        route_identity="test_route",
     )
     mock_journal.persist_signed_identity.side_effect = RuntimeError("Disk full / DB locked")
 

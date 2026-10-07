@@ -508,6 +508,7 @@ class SignedPayload(BaseModel):
     tx_hash: str
     signed_bytes: bytes
     fingerprint: str
+    nonce_or_blockhash: str
     blockhash_or_nonce_valid: bool
     verified_recipients: list[str] = Field(default_factory=list)
     route_identity: str

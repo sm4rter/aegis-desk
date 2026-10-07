@@ -394,6 +394,7 @@ class SolanaAdapter:
             tx_hash=tx_hash,
             signed_bytes=signed_bytes,
             fingerprint=fingerprint,
+            nonce_or_blockhash=str(tx.message.recent_blockhash),
             blockhash_or_nonce_valid=True,
             verified_recipients=[],
             route_identity=request.approved_quote.route_identity,

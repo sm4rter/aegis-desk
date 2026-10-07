@@ -45,6 +45,7 @@ class PaperExecutor:
             tx_hash=tx_hash,
             signed_bytes=tx_hash.encode("utf-8"),
             fingerprint=fingerprint,
+            nonce_or_blockhash="paper_blockhash",
             blockhash_or_nonce_valid=True,
             verified_recipients=[],
             route_identity=request.approved_quote.route_identity,
@@ -145,6 +146,13 @@ class Executor:
         self.config = config
 
     async def execute(self, request: ExecutionRequest) -> ExecutionResult:
+        if self.config.mode == "paper":
+            return ExecutionResult(
+                status=ExecutionStatus.FAILED_FINAL,
+                reason=OperationalReason.circuit_halt,
+                transient=False,
+            )
+
         # 1. Prepare and sign
         payload = await self.adapters.prepare_and_sign(request)
 
@@ -153,7 +161,7 @@ class Executor:
             intent_id=request.intent_id,
             tx_hash=payload.tx_hash,
             fingerprint=payload.fingerprint,
-            nonce_or_blockhash="paper_blockhash",
+            nonce_or_blockhash=payload.nonce_or_blockhash,
             expiry_ts=request.approved_quote.expiry_ts,
         )
 

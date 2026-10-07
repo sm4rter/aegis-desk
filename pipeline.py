@@ -84,13 +84,14 @@ class Pipeline:
 
         # Circuit breaker check
         if self.circuit_breaker is not None:
-            check_allowed = await self.circuit_breaker.entry_allowed()
-            if not check_allowed.passed:
-                logger.info(f"Circuit breaker blocks entry: {check_allowed.reason}")
+            if getattr(self.circuit_breaker, "is_halted", lambda: False)() or (
+                hasattr(self.circuit_breaker, "entry_allowed") and not (await self.circuit_breaker.entry_allowed()).passed
+            ):
+                logger.info("Circuit breaker blocks entry")
                 return ScanResult(
                     selected=None,
                     entered=False,
-                    summary={"status": "circuit_halt", "reason": str(check_allowed.reason)},
+                    summary={"status": "circuit_halt", "reason": "circuit_halt"},
                 )
 
         # 2. Ingest pools
@@ -213,8 +214,9 @@ class Pipeline:
             )
 
         if self.circuit_breaker is not None:
-            check_allowed = await self.circuit_breaker.entry_allowed()
-            if not check_allowed.passed:
+            if getattr(self.circuit_breaker, "is_halted", lambda: False)() or (
+                hasattr(self.circuit_breaker, "entry_allowed") and not (await self.circuit_breaker.entry_allowed()).passed
+            ):
                 return ExecutionResult(
                     status=ExecutionStatus.NOT_SUBMITTED,
                     reason=OperationalReason.circuit_halt,
