@@ -79,7 +79,6 @@ async def test_security_complete_solana_passes_S2_SECURITY_COMPLETE(config: AppC
     assert "holders" in res.evidence.sources
 
 
-
 @pytest.mark.asyncio
 async def test_security_complete_evm_passes_S2_SECURITY_COMPLETE(config: AppConfig) -> None:
     """[[S2-SECURITY-COMPLETE]] EVM token passes when both EVM security and holders
@@ -108,7 +107,6 @@ async def test_security_complete_evm_passes_S2_SECURITY_COMPLETE(config: AppConf
     assert res.evidence is not None
     assert "goplus" in res.evidence.sources
     assert "honeypot_is" in res.evidence.sources
-
 
 
 @pytest.mark.asyncio

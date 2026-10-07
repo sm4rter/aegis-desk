@@ -31,8 +31,9 @@ def _sol_pool(
                 },
                 "relationships": {
                     "base_token": {"data": {"id": f"solana_{token_addr}"}},
-                    "quote_token": {"data": {"id": \
-                        "solana_So11111111111111111111111111111111111111112"}},
+                    "quote_token": {
+                        "data": {"id": "solana_So11111111111111111111111111111111111111112"}
+                    },
                     "dex": {"data": {"id": "raydium"}},
                 },
             }
@@ -42,8 +43,10 @@ def _sol_pool(
             "chainId": "solana",
             "pairAddress": pool_addr,
             "baseToken": {"address": token_addr, "symbol": "TEST", "name": "Test Token"},
-            "quoteToken": {"address": \
-                "So11111111111111111111111111111111111111112", "symbol": "SOL"},
+            "quoteToken": {
+                "address": "So11111111111111111111111111111111111111112",
+                "symbol": "SOL",
+            },
             "dexId": "raydium",
             "pairCreatedAt": 1791288000000,
             "priceUsd": "1.0",
@@ -79,10 +82,12 @@ def test_deduplicate_pools_invalid_address_discarded() -> None:
 
 def test_deduplicate_pools_highest_liquidity_selected() -> None:
     tok = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU"
-    pool1 = _sol_pool(token_addr=tok, \
-        pool_addr="9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin", liq=5000.0)
-    pool2 = _sol_pool(token_addr=tok, \
-        pool_addr="8xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin", liq=25000.0)
+    pool1 = _sol_pool(
+        token_addr=tok, pool_addr="9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin", liq=5000.0
+    )
+    pool2 = _sol_pool(
+        token_addr=tok, pool_addr="8xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin", liq=25000.0
+    )
 
     result = deduplicate_pools([pool1, pool2])
     assert len(result) == 1
@@ -92,10 +97,10 @@ def test_deduplicate_pools_highest_liquidity_selected() -> None:
 def test_deduplicate_pools_gecko_dex_agreement() -> None:
     tok = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU"
     common_pool_addr = "9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin"
-    p_gecko = _sol_pool(token_addr=tok, pool_addr=common_pool_addr, \
-        source="geckoterminal", liq=10000.0)
-    p_dex = _sol_pool(token_addr=tok, pool_addr=common_pool_addr, \
-        source="dexscreener", liq=9500.0)
+    p_gecko = _sol_pool(
+        token_addr=tok, pool_addr=common_pool_addr, source="geckoterminal", liq=10000.0
+    )
+    p_dex = _sol_pool(token_addr=tok, pool_addr=common_pool_addr, source="dexscreener", liq=9500.0)
 
     result = deduplicate_pools([p_gecko, p_dex])
     assert len(result) == 1

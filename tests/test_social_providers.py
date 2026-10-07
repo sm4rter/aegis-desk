@@ -89,9 +89,7 @@ async def test_http_json_provider_deliberately_absent_social(
 ) -> None:
     token_no_social = base_token.model_copy(update={"social_handle": None})
     mock_http = AsyncMock()
-    provider = HttpJsonSocialProvider(
-        config=app_config.social, http_client=mock_http
-    )
+    provider = HttpJsonSocialProvider(config=app_config.social, http_client=mock_http)
 
     result = await provider.inspect(token_no_social)
     assert result.check.passed
@@ -128,9 +126,7 @@ async def test_http_json_provider_success(
     )
     mock_http.get.return_value = mock_resp
 
-    provider = HttpJsonSocialProvider(
-        config=app_config.social, http_client=mock_http
-    )
+    provider = HttpJsonSocialProvider(config=app_config.social, http_client=mock_http)
     result = await provider.inspect(base_token)
 
     assert result.check.passed
@@ -169,9 +165,7 @@ async def test_http_json_provider_bot_farm_rejection(
     )
     mock_http.get.return_value = mock_resp
 
-    provider = HttpJsonSocialProvider(
-        config=app_config.social, http_client=mock_http
-    )
+    provider = HttpJsonSocialProvider(config=app_config.social, http_client=mock_http)
     result = await provider.inspect(base_token)
 
     assert not result.check.passed
@@ -206,9 +200,7 @@ async def test_http_json_provider_recycled_account_rejection(
     )
     mock_http.get.return_value = mock_resp
 
-    provider = HttpJsonSocialProvider(
-        config=app_config.social, http_client=mock_http
-    )
+    provider = HttpJsonSocialProvider(config=app_config.social, http_client=mock_http)
     result = await provider.inspect(base_token)
 
     assert not result.check.passed
@@ -225,9 +217,7 @@ async def test_http_json_provider_transient_outage(
     mock_resp.status = 503
     mock_http.get.return_value = mock_resp
 
-    provider = HttpJsonSocialProvider(
-        config=app_config.social, http_client=mock_http
-    )
+    provider = HttpJsonSocialProvider(config=app_config.social, http_client=mock_http)
     result = await provider.inspect(base_token)
 
     assert not result.check.passed
@@ -245,9 +235,7 @@ async def test_http_json_provider_not_found_is_unverified_not_outage(
     mock_resp.status = 404
     mock_http.get.return_value = mock_resp
 
-    provider = HttpJsonSocialProvider(
-        config=app_config.social, http_client=mock_http
-    )
+    provider = HttpJsonSocialProvider(config=app_config.social, http_client=mock_http)
     result = await provider.inspect(base_token)
 
     assert result.check.passed
@@ -268,15 +256,12 @@ async def test_public_page_provider_login_wall_does_not_bypass_and_returns_unver
     mock_resp.status = 200
     mock_resp.text = AsyncMock(
         return_value=(
-            "<html><head><title>Log in to X / X</title></head>"
-            "<body>Sign in to X</body></html>"
+            "<html><head><title>Log in to X / X</title></head><body>Sign in to X</body></html>"
         )
     )
     mock_http.get.return_value = mock_resp
 
-    provider = PublicPageSocialProvider(
-        config=app_config.social, http_client=mock_http
-    )
+    provider = PublicPageSocialProvider(config=app_config.social, http_client=mock_http)
     result = await provider.inspect(base_token)
 
     assert not result.check.passed
@@ -295,9 +280,7 @@ async def test_public_page_provider_transient_outage(
     mock_resp.status = 500
     mock_http.get.return_value = mock_resp
 
-    provider = PublicPageSocialProvider(
-        config=app_config.social, http_client=mock_http
-    )
+    provider = PublicPageSocialProvider(config=app_config.social, http_client=mock_http)
     result = await provider.inspect(base_token)
 
     assert not result.check.passed

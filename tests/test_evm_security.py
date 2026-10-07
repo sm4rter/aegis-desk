@@ -267,7 +267,6 @@ async def test_honeypot_is_taxes_reject_S2_EVM_SECURITY(config: AppConfig) -> No
     assert res.reason == Reason.sell_tax_detected
 
 
-
 @pytest.mark.asyncio
 async def test_honeypot_is_rejects_honeypot_and_taxes_S2_EVM_SECURITY(config: AppConfig) -> None:
     """Honeypot.is detects honeypot and excessive taxes."""
@@ -375,5 +374,3 @@ async def test_evm_checker_unsupported_dex(config: AppConfig) -> None:
     res = await checker.check(Network.base, contract, dex_id="uniswap_v3")
     assert res.passed is False
     assert res.reason == Reason.unsupported_dex
-
-

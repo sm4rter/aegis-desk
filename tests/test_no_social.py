@@ -65,9 +65,7 @@ async def test_missing_social_does_not_reject_token(
 async def test_invalid_hostile_handle_falls_back_to_unverified(
     app_config: AppConfig, base_token: NormalizedToken
 ) -> None:
-    token_hostile = base_token.model_copy(
-        update={"social_handle": "javascript:alert(1)"}
-    )
+    token_hostile = base_token.model_copy(update={"social_handle": "javascript:alert(1)"})
     cocoon = Cocoon(config=app_config.social)
     result = await cocoon.inspect(token_hostile)
 
@@ -81,9 +79,7 @@ async def test_invalid_hostile_handle_falls_back_to_unverified(
 async def test_reported_handle_with_null_provider_remains_unverified(
     app_config: AppConfig, base_token: NormalizedToken
 ) -> None:
-    token_with_handle = base_token.model_copy(
-        update={"social_handle": "legit_handle"}
-    )
+    token_with_handle = base_token.model_copy(update={"social_handle": "legit_handle"})
     cocoon = Cocoon(config=app_config.social, provider=NullSocialProvider())
     result = await cocoon.inspect(token_with_handle)
 
@@ -94,12 +90,8 @@ async def test_reported_handle_with_null_provider_remains_unverified(
 
 
 @pytest.mark.asyncio
-async def test_cache_ttl_expiry(
-    app_config: AppConfig, base_token: NormalizedToken
-) -> None:
-    token_with_handle = base_token.model_copy(
-        update={"social_handle": "cached_handle"}
-    )
+async def test_cache_ttl_expiry(app_config: AppConfig, base_token: NormalizedToken) -> None:
+    token_with_handle = base_token.model_copy(update={"social_handle": "cached_handle"})
     mock_provider = AsyncMock()
     verified_result = SocialResult(
         check=CheckResult(passed=True),

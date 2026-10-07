@@ -22,8 +22,7 @@ def test_holders_distribution_clean_passes_S2_HOLDERS(config: AppConfig) -> None
     # 20 holders, each owning 40,000 (4%) -> top1 is 4.0% < 5.0%, top10 is 40.0% < 60.0%
     total_supply = 1_000_000
     accounts = [
-        HolderAccount(address=f"acc_{i}", owner=f"owner_{i}", amount=40_000)
-        for i in range(25)
+        HolderAccount(address=f"acc_{i}", owner=f"owner_{i}", amount=40_000) for i in range(25)
     ]
     res = calculate_holder_concentration(
         total_supply=total_supply,
@@ -56,10 +55,7 @@ def test_holders_top1_rug_boundary_and_rejection_S2_HOLDERS(config: AppConfig) -
     # 2. Strictly below (49,999 / 1,000,000 = 4.9999%) and top 10 below -> passes
     accounts_below = [
         HolderAccount(address="acc_0", owner="owner_top", amount=49_999),
-    ] + [
-        HolderAccount(address=f"acc_{i}", owner=f"owner_{i}", amount=45_000)
-        for i in range(1, 22)
-    ]
+    ] + [HolderAccount(address=f"acc_{i}", owner=f"owner_{i}", amount=45_000) for i in range(1, 22)]
     res_below = calculate_holder_concentration(
         total_supply=total_supply, accounts=accounts_below, config=config
     )
@@ -104,10 +100,7 @@ def test_holders_amm_and_burn_exclusion_S2_HOLDERS(config: AppConfig) -> None:
         HolderAccount(address="burn_acc", owner=burned_acc, amount=200_000),
         HolderAccount(address=amm_vault, owner="amm_authority", amount=400_000, is_amm_vault=True),
         HolderAccount(address="user_top", owner="user_top_owner", amount=30_000),
-    ] + [
-        HolderAccount(address=f"acc_{i}", owner=f"user_{i}", amount=18_500)
-        for i in range(20)
-    ]
+    ] + [HolderAccount(address=f"acc_{i}", owner=f"user_{i}", amount=18_500) for i in range(20)]
 
     res = calculate_holder_concentration(
         total_supply=total_supply,
@@ -167,4 +160,3 @@ async def test_holders_cache_ttl_and_refresh_S2_HOLDERS_COVERAGE(config: AppConf
     )
     assert res3.passed is True
     assert mock_provider.get_holders_distribution.call_count == 2
-

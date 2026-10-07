@@ -134,6 +134,7 @@ def test_solana_token2022_transfer_fee_rules_S2_TOKEN2022(config: AppConfig) -> 
     """[[S2-TOKEN2022]] Transfer fee within limits passes;
     exceeding fee or retained authority rejects as token_2022_risk.
     """
+
     # Build transfer fee extension payload:
     # 0..32: authority (all zeros = None)
     # 32..64: withdraw authority (all zeros = None)
@@ -190,6 +191,3 @@ async def test_solana_security_checker_rpc_fake_S2_SOL_MINT(config: AppConfig) -
     res = await checker.check_mint("So11111111111111111111111111111111111111112")
     assert res.passed is True
     assert res.metrics["token_program"] == "spl_token"
-
-
-

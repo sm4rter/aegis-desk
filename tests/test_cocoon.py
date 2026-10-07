@@ -679,9 +679,9 @@ async def test_public_page_login_wall_transient_and_no_inferred_absence_S3_PROVI
 
     # 2. Public profile page does not infer hidden follower metrics from absence
     mock_http.request_text.return_value = (
-        '<html><body><h1>Clean User</h1>'
+        "<html><body><h1>Clean User</h1>"
         '<div data-testid="UserUrl"><a href="https://token.com">token.com</a></div>'
-        '</body></html>'
+        "</body></html>"
     )
     res_clean = await provider.inspect(token)
     assert res_clean.check.passed is True
@@ -821,7 +821,7 @@ async def test_cocoon_deliberately_absent_handle_returns_unverified(
 
 
 def test_create_social_provider_types_and_unknown(config: AppConfig) -> None:
-    """[[S3-PROVIDERS]] create_social_provider factory creates correct types and raises on unknown."""
+    """[[S3-PROVIDERS]] create_social_provider creates correct types and raises on unknown."""
     from social.cocoon import (
         HttpJsonSocialProvider,
         NullSocialProvider,
@@ -897,4 +897,3 @@ def test_handle_edge_cases_and_slashes() -> None:
     assert validate_and_normalize_handle("https://user@twitter.com/alice") is None
     assert validate_and_normalize_handle("foo/../bar") is None
     assert validate_and_normalize_handle("twitter.com/user/extra/path") is None
-

@@ -9,7 +9,7 @@ Status: M0 and M1 implemented and verified green.
 - [x] M4 — Shared HTTP, retry, buckets, market ingestion; §4.4, §7.1
 - [x] M5 — Arithmetic and chain security/RPC adapters; §§7.3–7.4
 - [x] M6 — Cocoon providers and heuristics; §7.5
-- [ ] M7 — Judge and picker; §§7.6–7.7
+- [x] M7 — Judge and picker; §§7.6–7.7
 - [ ] M8 — Bankroll/sizing/preflight/PaperExecutor; §§8.1–8.3
 - [ ] M9 — Solana live adapter against fakes; §8.4
 - [ ] M10 — EVM live adapter against fakes; §8.5

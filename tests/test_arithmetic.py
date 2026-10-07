@@ -200,7 +200,6 @@ def test_arithmetic_honeypot_flow_S2_HONEYPOT_FLOW(config: AppConfig) -> None:
     assert res_sells.reason != Reason.honeypot
 
 
-
 def test_arithmetic_sell_ratio_S2_SELL_RATIO(config: AppConfig) -> None:
     """[[S2-SELL-RATIO]] require sells / trades >= min_share when 1h trades > threshold.
 
@@ -263,8 +262,3 @@ def test_arithmetic_order_precedence(config: AppConfig) -> None:
     res = arithmetic_check(tok_liq_and_vol, config)
     assert res.passed is False
     assert res.reason == Reason.low_liquidity
-
-
-
-
-
