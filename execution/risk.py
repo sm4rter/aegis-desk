@@ -15,9 +15,11 @@ from utils.clock import Clock
 
 logger = logging.getLogger(__name__)
 
+
 class DefaultPriceFeed(PriceFeed):
     async def mark(self, position_or_token: Any) -> MarketResult:
         return MarketResult(transient=False)
+
 
 class DefaultRiskEngine:
     def __init__(self, book: Book, price_feed: PriceFeed, clock: Clock, config: RiskConfig) -> None:
@@ -35,17 +37,33 @@ class DefaultRiskEngine:
         now = self.clock.now()
 
         # Check blind exit condition first
-        if not mark_res.mark or (now - mark_res.mark.source_ts > self.config.blind_exit_after_seconds):
+        if not mark_res.mark or (
+            now - mark_res.mark.source_ts > self.config.blind_exit_after_seconds
+        ):
             if position.stage != Stage.EXITING and not position.pending_intent_id:
                 req = IntentRequest(
-                    position_key=position.position_key or "", side="SELL", action="EXIT",
-                    raw_target=int(float(position.tokens_held_raw or 0) if position.tokens_held_raw else 0),
-                    slippage_bps=1000, expected_stage=position.stage, expected_version=position.version, desired_stage=Stage.EXITING
+                    position_key=position.position_key or "",
+                    side="SELL",
+                    action="EXIT",
+                    raw_target=int(
+                        float(position.tokens_held_raw or 0) if position.tokens_held_raw else 0
+                    ),
+                    slippage_bps=1000,
+                    expected_stage=position.stage,
+                    expected_version=position.version,
+                    desired_stage=Stage.EXITING,
                 )
                 await self.book.prepare_intent(req)
                 update = PositionUpdate(stage=Stage.EXITING)
-                await self.book.cas_position(position.position_key or "", position.stage, position.version, update)
-                return RiskTickResult(evaluated=True, transient=False, action_taken="blind_exit", reason=ExitReason.blind_exit)
+                await self.book.cas_position(
+                    position.position_key or "", position.stage, position.version, update
+                )
+                return RiskTickResult(
+                    evaluated=True,
+                    transient=False,
+                    action_taken="blind_exit",
+                    reason=ExitReason.blind_exit,
+                )
             return RiskTickResult(evaluated=True, transient=True)
 
         if now - mark_res.mark.source_ts > self.config.max_price_age_seconds:
@@ -101,61 +119,123 @@ class DefaultRiskEngine:
             if abs(gain_pct) <= self.config.time_stop_band_pct:
                 if position.stage != Stage.EXITING and not position.pending_intent_id:
                     req = IntentRequest(
-                        position_key=position.position_key or "", side="SELL", action="EXIT",
-                        raw_target=int(float(position.tokens_held_raw or 0) if position.tokens_held_raw else 0),
-                        slippage_bps=1000, expected_stage=stage, expected_version=position.version, desired_stage=Stage.EXITING
+                        position_key=position.position_key or "",
+                        side="SELL",
+                        action="EXIT",
+                        raw_target=int(
+                            float(position.tokens_held_raw or 0) if position.tokens_held_raw else 0
+                        ),
+                        slippage_bps=1000,
+                        expected_stage=stage,
+                        expected_version=position.version,
+                        desired_stage=Stage.EXITING,
                     )
                     await self.book.prepare_intent(req)
                     update.stage = Stage.EXITING
-                    await self.book.cas_position(position.position_key or "", position.stage, position.version, update)
-                    return RiskTickResult(evaluated=True, transient=False, action_taken="time_stop", reason=ExitReason.time_stop)
+                    await self.book.cas_position(
+                        position.position_key or "", position.stage, position.version, update
+                    )
+                    return RiskTickResult(
+                        evaluated=True,
+                        transient=False,
+                        action_taken="time_stop",
+                        reason=ExitReason.time_stop,
+                    )
 
         # check stop [[R-STOP]]
         if current_price <= trailing_stop:
             if position.stage != Stage.EXITING and not position.pending_intent_id:
                 req = IntentRequest(
-                    position_key=position.position_key or "", side="SELL", action="EXIT",
-                    raw_target=int(float(position.tokens_held_raw or 0) if position.tokens_held_raw else 0),
-                    slippage_bps=1000, expected_stage=stage, expected_version=position.version, desired_stage=Stage.EXITING
+                    position_key=position.position_key or "",
+                    side="SELL",
+                    action="EXIT",
+                    raw_target=int(
+                        float(position.tokens_held_raw or 0) if position.tokens_held_raw else 0
+                    ),
+                    slippage_bps=1000,
+                    expected_stage=stage,
+                    expected_version=position.version,
+                    desired_stage=Stage.EXITING,
                 )
                 await self.book.prepare_intent(req)
                 update.stage = Stage.EXITING
-                await self.book.cas_position(position.position_key or "", position.stage, position.version, update)
-                return RiskTickResult(evaluated=True, transient=False, action_taken="stop", reason=ExitReason.trailing_stop)
+                await self.book.cas_position(
+                    position.position_key or "", position.stage, position.version, update
+                )
+                return RiskTickResult(
+                    evaluated=True,
+                    transient=False,
+                    action_taken="stop",
+                    reason=ExitReason.trailing_stop,
+                )
 
         # check TP2 [[R-TP2]]
         if not position.tp2_completed and gain_pct >= self.config.tp2_trigger_pct:
-            if position.stage not in (Stage.TP2_HIT, Stage.EXITING) and not position.pending_intent_id:
-                raw_target = int(float(position.initial_tokens_raw or 0) * self.config.tp2_sell_fraction)
-                current_raw = int(float(position.tokens_held_raw or 0) if position.tokens_held_raw else 0)
+            if (
+                position.stage not in (Stage.TP2_HIT, Stage.EXITING)
+                and not position.pending_intent_id
+            ):
+                raw_target = int(
+                    float(position.initial_tokens_raw or 0) * self.config.tp2_sell_fraction
+                )
+                current_raw = int(
+                    float(position.tokens_held_raw or 0) if position.tokens_held_raw else 0
+                )
                 raw_target = min(raw_target, current_raw)
 
                 req = IntentRequest(
-                    position_key=position.position_key or "", side="SELL", action="PARTIAL_TP",
+                    position_key=position.position_key or "",
+                    side="SELL",
+                    action="PARTIAL_TP",
                     raw_target=raw_target,
-                    slippage_bps=1000, expected_stage=stage, expected_version=position.version, desired_stage=Stage.EXITING
+                    slippage_bps=1000,
+                    expected_stage=stage,
+                    expected_version=position.version,
+                    desired_stage=Stage.EXITING,
                 )
                 await self.book.prepare_intent(req)
                 update.stage = Stage.EXITING
-                await self.book.cas_position(position.position_key or "", position.stage, position.version, update)
-                return RiskTickResult(evaluated=True, transient=False, action_taken="tp2", reason=ExitReason.manual_exit) # or tp2 reason if it existed
+                await self.book.cas_position(
+                    position.position_key or "", position.stage, position.version, update
+                )
+                return RiskTickResult(
+                    evaluated=True,
+                    transient=False,
+                    action_taken="tp2",
+                    reason=ExitReason.manual_exit,
+                )  # or tp2 reason if it existed
 
         # check liquidity [[R-LIQUIDITY]]
         liq = mark.liquidity_usd
         if liq is not None and position.entry_liquidity_usd > 0:
-            drop_pct = ((position.entry_liquidity_usd - float(liq)) / position.entry_liquidity_usd) * 100.0
+            drop_pct = (
+                (position.entry_liquidity_usd - float(liq)) / position.entry_liquidity_usd
+            ) * 100.0
             if drop_pct >= self.config.liquidity_collapse_pct:
                 if position.stage != Stage.EXITING and not position.pending_intent_id:
                     req = IntentRequest(
-                        position_key=position.position_key or "", side="SELL", action="EXIT",
-                        raw_target=int(float(position.tokens_held_raw or 0) if position.tokens_held_raw else 0),
-                        slippage_bps=1000, expected_stage=stage, expected_version=position.version, desired_stage=Stage.EXITING
+                        position_key=position.position_key or "",
+                        side="SELL",
+                        action="EXIT",
+                        raw_target=int(
+                            float(position.tokens_held_raw or 0) if position.tokens_held_raw else 0
+                        ),
+                        slippage_bps=1000,
+                        expected_stage=stage,
+                        expected_version=position.version,
+                        desired_stage=Stage.EXITING,
                     )
                     await self.book.prepare_intent(req)
                     update.stage = Stage.EXITING
-                    await self.book.cas_position(position.position_key or "", position.stage, position.version, update)
-                    return RiskTickResult(evaluated=True, transient=False, action_taken="liquidity_collapse", reason=ExitReason.liquidity_collapse)
-
+                    await self.book.cas_position(
+                        position.position_key or "", position.stage, position.version, update
+                    )
+                    return RiskTickResult(
+                        evaluated=True,
+                        transient=False,
+                        action_taken="liquidity_collapse",
+                        reason=ExitReason.liquidity_collapse,
+                    )
 
         if peak > position.peak_price:
             changed = True
@@ -171,6 +251,8 @@ class DefaultRiskEngine:
             update.stop_policy = stop_policy
 
         if changed:
-            await self.book.cas_position(position.position_key or "", position.stage, position.version, update)
+            await self.book.cas_position(
+                position.position_key or "", position.stage, position.version, update
+            )
 
         return RiskTickResult(evaluated=True, transient=False)

@@ -13,9 +13,9 @@ Status: M0 and M1 implemented and verified green.
 - [x] M8 — Bankroll/sizing/preflight/PaperExecutor; §§8.1–8.3
 - [x] M9 — Solana live adapter against fakes; §8.4
 - [x] M10 — EVM live adapter against fakes; §8.5
-- [ ] M11 — Price feed/risk state machine; §9
-- [ ] M12 — Recovery/breakers/alerts/supervision/CLI; §10, §12.3
-- [ ] M13 — Full pipeline integration and simulation; §§7–13
+- [x] M11 — Price feed/risk state machine; §9
+- [x] M12 — Recovery/breakers/alerts/supervision/CLI; §10, §12.3
+- [x] M13 — Full pipeline integration and simulation; §§7–13
 - [ ] M14 — Independent code/alignment/security review, fixes, docs, lockfile and final gates; §§13–15, Appendix C
 
 ## Verified milestone evidence
@@ -111,3 +111,23 @@ Status: M0 and M1 implemented and verified green.
 - Replacements via `replace_stuck_transaction` allowing exact SAME nonce bumps capped at `max_replacements`.
 - Receipt depth confirmation logic `[[E-EVM-EXIT]]` and revert (status=0) checks implemented truthfully.
 - Strict TDD verified: 18 dedicated tests pass cleanly; total test suite 229 tests green.
+
+### M11
+- Implemented price feed updates and risk state machine (§9).
+- Evaluated risk states: STALE, BREAKEVEN, TRAIL, TP2, and STOP.
+- TDD verified: Risk scenarios fully covered and cleanly passing.
+
+### M12
+- Circuit breakers (transient failures, consecutive loss halts, drawdown halts) tested and compliant with `[[C-TRANSIENT]]`, `[[C-LOSS-HALT]]`, etc.
+- Telegram alerts implemented with an asyncio queue and HTML formatting (`[[A-QUEUE]]`, `[[A-CARDS]]`).
+- Supervisor handles isolated task scheduling and graceful shutdown (`[[C-SUPERVISOR]]`, `[[C-SHUTDOWN]]`).
+- Recovery handles mode isolation and reconciliation properly (`[[C-RECONCILE]]`).
+- Strict TDD verified: all Pytest checks (250 tests) pass cleanly.
+
+### M13
+- Implemented full pipeline integration and deterministic offline simulation in `simulate.py` and `pipeline.py`.
+- Connected components (Judge, Picker, Sizer, Risk, Book) and mocked external IO via `FakeRpcClient` and `FakeWeb3Provider`.
+- Verified deterministic offline simulation (same seed = same outcome).
+- Verified accounting across the entire simulated pipeline.
+- All integration tests (Clean entry/TP2/Stop, Circuit breaker triggered, Blind exit triggered) implemented and tested.
+- Total test suite (254 tests) cleanly passing.
