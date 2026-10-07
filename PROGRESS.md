@@ -53,7 +53,13 @@ Status: M0 and M1 implemented and verified green.
  - M0-M3 checks: ruff, mypy, pytest (42 passed)
  
  ## Next build action
- Implement M5: Arithmetic and chain security/RPC adapters (SPEC §§7.3–7.4).
+ Implement M6: Cocoon providers and heuristics (SPEC §7.5).
+
+### M5
+- Stage 2a `arithmetic_check` implemented with inclusive numeric bounds and full rejection cases.
+- Stage 2b on-chain security implemented for EVM (GoPlus, Honeypot) and Solana (Mint, Token-2022, Holders).
+- Strict TDD verified, 94 tests passing cleanly.
+- M5 complete and committed.
 
 ### M4
 - Shared HTTP client with intelligent backoff and 5xx retries.
