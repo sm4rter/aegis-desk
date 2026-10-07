@@ -19,6 +19,7 @@ from typing import Any
 from eth_abi.abi import encode as eth_abi_encode
 from eth_account import Account
 from eth_typing import ChecksumAddress
+from hexbytes import HexBytes
 from pydantic import BaseModel, ConfigDict
 from web3 import AsyncWeb3
 from web3.middleware import ExtraDataToPOAMiddleware
@@ -460,7 +461,6 @@ class EvmAdapter:
         self._nonce_lock = asyncio.Lock()
         self._current_nonce: int | None = None
         self.last_built_tx: dict[str, Any] | None = None
-        self._pending_requests: dict[str, ExecutionRequest] = {}
         self._tx_hash_chains: dict[str, list[str]] = {}
 
     def validate_address_format(self, address: str) -> str:
@@ -579,11 +579,7 @@ class EvmAdapter:
         block = await self.w3.eth.get_block("latest")
 
         # fallback for missing timestamp in some fake mocks
-        ts = (
-            block.timestamp
-            if hasattr(block, "timestamp")
-            else block.get("timestamp", int(time.time()))
-        )
+        ts = int(block.get("timestamp", int(time.time())))
 
         deadline = ts + self.config.deadline_seconds
 
@@ -759,7 +755,7 @@ class EvmAdapter:
         confirmed_hash = None
         for h in chain:
             try:
-                r = await self.w3.eth.get_transaction_receipt(h)
+                r = await self.w3.eth.get_transaction_receipt(HexBytes(h))
                 if r:
                     receipt = r
                     confirmed_hash = h
