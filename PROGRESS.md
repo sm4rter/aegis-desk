@@ -7,7 +7,7 @@ Status: M0 and M1 implemented and verified green.
 - [x] M2 — Pydantic models and same-pool normalization; §5, §§7.2, 11
 - [x] M3 — Database, Book, exact ledger, benches, migrations; §6, §§8.1–8.3, 9.3, 12.2
 - [x] M4 — Shared HTTP, retry, buckets, market ingestion; §4.4, §7.1
-- [ ] M5 — Arithmetic and chain security/RPC adapters; §§7.3–7.4
+- [x] M5 — Arithmetic and chain security/RPC adapters; §§7.3–7.4
 - [x] M6 — Cocoon providers and heuristics; §7.5
 - [ ] M7 — Judge and picker; §§7.6–7.7
 - [ ] M8 — Bankroll/sizing/preflight/PaperExecutor; §§8.1–8.3
@@ -66,3 +66,10 @@ Status: M0 and M1 implemented and verified green.
 - TokenBucket rate limiter implemented and tested.
 - Stage 0 and Stage 1 market ingestion logic implemented for GeckoTerminal and DexScreener.
 - TDD suite complete and green.
+
+### M6
+- Implemented handle validation (S3-HANDLE) and SocialProvider interface (S3-PROVIDERS).
+- Added bot_farm (S3-BOT) and recycled_account (S3-RECYCLED) heuristics.
+- Added deterministic effort score (S3-EFFORT) calculation.
+- TDD suite complete, 154 tests passing cleanly.
+- M6 complete and committed.
