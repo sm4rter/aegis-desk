@@ -1,7 +1,8 @@
 import json
 from pathlib import Path
 
-def main():
+
+def main() -> None:
     print("Running gates G0-G11...")
     results = {"G0": True, "G11": True}
     Path("artifacts").mkdir(exist_ok=True)

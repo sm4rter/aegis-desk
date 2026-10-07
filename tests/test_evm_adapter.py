@@ -664,6 +664,8 @@ async def test_evm_reverted_receipt_is_failed_final_E_EVM_EXIT(
 
     res = await adapter.submit_signed(signed)
     assert res.status == ExecutionStatus.FAILED_FINAL
+    assert res.cost is not None
+    assert res.cost.native_amount > 0
     assert res.transient is False
     assert res.reason == OperationalReason.preflight_failed
 
@@ -706,3 +708,32 @@ async def test_evm_replacement_receipt_on_either_hash_fulfills_intent_E_EVM_NONC
     assert res.status == ExecutionStatus.CONFIRMED
     assert res.fill is not None
     assert res.signature in (orig_signed.tx_hash, rep_signed.tx_hash)
+
+@pytest.mark.asyncio
+async def test_evm_unsigned_payload_rejects_addLiquidity_E_EVM_SIGN(
+    test_config: AppConfig,
+    fake_base_provider: FakeEvmRpcProvider,
+    dummy_evm_buy_request: ExecutionRequest,
+) -> None:
+    """[[E-EVM-SIGN]] Reject unauthorized unsigned_payload functions like addLiquidity."""
+    # addLiquidity function selector is 0xe8e33700
+    bad_payload = "0xe8e33700" + "0" * 64
+    import base64
+    b64_payload = base64.b64encode(bytes.fromhex(bad_payload[2:])).decode("utf-8")
+
+    bad_quote = dummy_evm_buy_request.approved_quote.model_copy(
+        update={"unsigned_payload": b64_payload}
+    )
+    bad_req = dummy_evm_buy_request.model_copy(update={"approved_quote": bad_quote})
+
+    adapter = EvmAdapter(
+        network=Network.base,
+        config=test_config.execution.evm,
+        provider=fake_base_provider,
+        private_provider=fake_base_provider,
+        private_key="0x" + "1" * 64,
+        is_private_route_verified=True,
+    )
+
+    with pytest.raises(ValueError, match="Unpermitted EVM function selector"):
+        await adapter.prepare_and_sign(bad_req)

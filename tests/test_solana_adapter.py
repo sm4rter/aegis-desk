@@ -600,3 +600,72 @@ async def test_solana_adapter_exit_public_fallback_rules_E_SOL_RETRIES(
     res_exit = await adapter.submit_signed(exit_payload)
     assert res_exit.status == ExecutionStatus.CONFIRMED
     assert len(fake_rpc.sent_transactions) == 1  # Used public broadcast on exit fallback!
+
+@pytest.mark.asyncio
+async def test_solana_reverted_tx_cost_extracted_E_ACCOUNTING(
+    test_config: AppConfig,
+    test_keypair: Keypair,
+    fake_rpc: FakeRpcClient,
+    dummy_sol_request: ExecutionRequest,
+) -> None:
+    """[[E-ACCOUNTING]] Failed-tx costs must be extracted when transaction reverts."""
+    adapter = SolanaAdapter(
+        config=test_config.execution.solana,
+        keypair=test_keypair,
+        rpc_client=fake_rpc,
+    )
+    payload = await adapter.prepare_and_sign(dummy_sol_request)
+
+    # Set confirmation with an error and a fee
+    fake_rpc.set_signature_confirmed(
+        payload.tx_hash,
+        pre_balances=[10000000],
+        post_balances=[9995000],
+        pre_token_balances=[],
+        post_token_balances=[],
+        err={"InstructionError": [0, "Custom"]},
+        fee=5000,
+    )
+
+    res = await adapter.submit_signed(payload)
+    assert res.status == ExecutionStatus.FAILED_FINAL
+    assert res.cost is not None
+    assert res.cost.native_amount == 5000
+
+@pytest.mark.asyncio
+async def test_solana_adapter_rejects_unknown_system_transfer_E_SOL_SIGN(
+    test_config: AppConfig,
+    test_keypair: Keypair,
+    fake_rpc: FakeRpcClient,
+    dummy_sol_request: ExecutionRequest,
+) -> None:
+    """[[E-SOL-SIGN]] Reject SOL transfers to unknown accounts."""
+    unknown_recipient = Pubkey.new_unique()
+    ix_transfer = transfer(
+        TransferParams(
+            from_pubkey=test_keypair.pubkey(),
+            to_pubkey=unknown_recipient,
+            lamports=1000000
+        )
+    )
+    msg = MessageV0.try_compile(
+        payer=test_keypair.pubkey(),
+        instructions=[ix_transfer],
+        address_lookup_table_accounts=[],
+        recent_blockhash=Hash.default(),
+    )
+    tx = VersionedTransaction(msg, [test_keypair])
+    b64_payload = base64.b64encode(bytes(tx)).decode("utf-8")
+
+    bad_quote = dummy_sol_request.approved_quote.model_copy(
+        update={"unsigned_payload": b64_payload}
+    )
+    bad_req = dummy_sol_request.model_copy(update={"approved_quote": bad_quote})
+
+    adapter = SolanaAdapter(
+        config=test_config.execution.solana,
+        keypair=test_keypair,
+        rpc_client=fake_rpc,
+    )
+    with pytest.raises(ValueError, match="Unvalidated recipient for System/SPL transfer"):
+        await adapter.prepare_and_sign(bad_req)

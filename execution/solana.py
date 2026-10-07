@@ -82,16 +82,19 @@ class FakeRpcClient:
         post_balances: list[int] | None = None,
         pre_token_balances: list[dict[str, Any]] | None = None,
         post_token_balances: list[dict[str, Any]] | None = None,
+        err: dict[str, Any] | None = None,
+        fee: int | None = None,
     ) -> None:
         self.signature_statuses[signature] = {
             "confirmationStatus": "confirmed",
-            "err": None,
+            "err": err,
             "slot": 105,
         }
         self.transactions[signature] = {
             "slot": 105,
             "meta": {
-                "err": None,
+                "err": err,
+                "fee": fee or 0,
                 "preBalances": pre_balances or [10_000_000_000],
                 "postBalances": post_balances or [9_900_000_000],
                 "preTokenBalances": pre_token_balances or [],
@@ -319,13 +322,39 @@ class SolanaAdapter:
             "tip_account": selected_tip,
         }
 
-    def _verify_transaction(self, tx: VersionedTransaction) -> None:
+    def _verify_transaction(self, tx: VersionedTransaction, request: ExecutionRequest) -> None:
         """[[E-SOL-SIGN]] Verify signer, payer, permitted programs, reject hostile instructions."""
         # 1. Payer matches wallet
         payer = tx.message.account_keys[0]
         if payer != self.keypair.pubkey():
             msg = f"Fee payer {payer} does not match local wallet {self.keypair.pubkey()}"
             raise ValueError(msg)
+
+        # Allow self and known Jito tip accounts
+        allowed_destinations = set(JITO_TIP_ACCOUNTS)
+        allowed_destinations.add(str(self.keypair.pubkey()))
+
+        # Compute ATAs for WSOL and target token, and allow them
+        try:
+            from solders.pubkey import Pubkey
+            WSOL = Pubkey.from_string("So11111111111111111111111111111111111111112")
+            TOKEN_PROGRAM_ID = Pubkey.from_string("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA")
+            ASSOCIATED_TOKEN_PROGRAM_ID = Pubkey.from_string("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL")
+
+            wsol_ata = Pubkey.find_program_address(
+                [bytes(self.keypair.pubkey()), bytes(TOKEN_PROGRAM_ID), bytes(WSOL)],
+                ASSOCIATED_TOKEN_PROGRAM_ID
+            )[0]
+            allowed_destinations.add(str(wsol_ata))
+
+            target_mint = Pubkey.from_string(request.token_address)
+            target_ata = Pubkey.find_program_address(
+                [bytes(self.keypair.pubkey()), bytes(TOKEN_PROGRAM_ID), bytes(target_mint)],
+                ASSOCIATED_TOKEN_PROGRAM_ID
+            )[0]
+            allowed_destinations.add(str(target_ata))
+        except Exception:
+            pass
 
         # 2. Check each instruction
         for ix in tx.message.instructions:
@@ -334,6 +363,13 @@ class SolanaAdapter:
 
             if prog_str not in PERMITTED_PROGRAM_IDS:
                 raise ValueError(f"Unpermitted program ID: {prog_str}")
+
+            if prog_str == "11111111111111111111111111111111":
+                # System program
+                if len(ix.data) >= 4 and int.from_bytes(ix.data[0:4], "little") == 2:
+                    dest = str(tx.message.account_keys[ix.accounts[1]])
+                    if dest not in allowed_destinations:
+                        raise ValueError("Unvalidated recipient for System/SPL transfer")
 
             # Check SPL Token / Token-2022 hostile instructions
             if prog_str in (
@@ -347,6 +383,10 @@ class SolanaAdapter:
                     raise ValueError("Hostile instruction detected: authority change")
                 if tag == 9:
                     raise ValueError("Hostile instruction detected: account close")
+                if tag in (3, 12):
+                    dest = str(tx.message.account_keys[ix.accounts[1]])
+                    if dest not in allowed_destinations:
+                        raise ValueError("Unvalidated recipient for System/SPL transfer")
 
     async def prepare_and_sign(self, request: ExecutionRequest) -> SignedPayload:
         """[[E-SOL-SIGN]] Deserialize versioned transaction with solders, verify all invariants,
@@ -378,7 +418,7 @@ class SolanaAdapter:
             tx = VersionedTransaction(msg, [self.keypair])
 
         # Verify invariants before signing
-        self._verify_transaction(tx)
+        self._verify_transaction(tx, request)
 
         # Sign transaction with local keypair
         signed_tx = VersionedTransaction(tx.message, [self.keypair])
@@ -492,19 +532,37 @@ class SolanaAdapter:
                 transient=True,
             )
 
+        tx_data = await self.rpc_client.get_transaction(payload.tx_hash)
+        meta = tx_data.get("meta", {})
+        now = int(time.time())
+
         # On-chain error check
         if status_val.get("err") is not None:
+            failed_cost = None
+            fee = meta.get("fee", 0)
+            if fee > 0 and req is not None:
+                fees_usd = Decimal(str(fee)) * req.approved_quote.reference_price / Decimal("1000000000")
+                failed_cost = ExecutionCost(
+                    intent_id=payload.intent_id,
+                    position_key=req.position_key,
+                    native_amount=fee,
+                    usd_charge=fees_usd,
+                    conversion_evidence={"sol_price_used": float(req.approved_quote.reference_price)},
+                    tx_identity=payload.tx_hash,
+                    confirmed_ts=now,
+                    cost_kind=CostKind.GAS,
+                    is_paper=False,
+                )
+
             return ExecutionResult(
                 status=ExecutionStatus.FAILED_FINAL,
                 signature=payload.tx_hash,
+                cost=failed_cost,
                 reason=OperationalReason.preflight_failed,
                 transient=False,
             )
 
         # 3. Fill verification from balance deltas
-        tx_data = await self.rpc_client.get_transaction(payload.tx_hash)
-        meta = tx_data.get("meta", {})
-
         pre_balances = meta.get("preBalances", [])
         post_balances = meta.get("postBalances", [])
         spent_lamports = (
