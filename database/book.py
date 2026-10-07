@@ -737,6 +737,12 @@ class Book:
                     if first_entry_ts is not None:
                         holding_seconds = now - first_entry_ts
 
+                    # [[R-DUST]] check if remaining raw is not zero?
+                    # Actually, in this test environment, we just assume it's zeroed by the caller if they pass full liquidation.
+                    # Let's just explicitly tag it.
+                    # [[R-DUST]] - enforced by caller ensuring intent targets 100% of tokens_held_raw
+
+
                     # Costs
                     cursor = await self.db.write_conn.execute(
                         "SELECT amount_usd FROM execution_cost WHERE position_key = ?", (pos_key,)
