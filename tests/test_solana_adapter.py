@@ -457,7 +457,7 @@ async def test_solana_adapter_private_bundle_submission_and_fill_E_SOL_PRIVATE(
     fake_rpc.set_signature_confirmed(
         payload.tx_hash,
         pre_balances=[10_000_000_000],  # 10 SOL
-        post_balances=[9_899_000_000],   # spent 0.101 SOL
+        post_balances=[9_899_000_000],  # spent 0.101 SOL
         pre_token_balances=[
             {
                 "accountIndex": 1,

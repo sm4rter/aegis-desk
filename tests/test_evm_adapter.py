@@ -141,7 +141,9 @@ async def test_evm_verify_format_precedes_rpc_checksum(
     test_config: AppConfig,
     fake_base_provider: FakeEvmRpcProvider,
 ) -> None:
-    """[[E-EVM-VERIFY]] Format validation precedes lookup; checksum conversion happens at RPC boundary."""
+    """[[E-EVM-VERIFY]] Format validation precedes lookup;
+    checksum conversion happens at RPC boundary.
+    """
     adapter = EvmAdapter(
         network=Network.base,
         config=test_config.execution.evm,
@@ -558,7 +560,7 @@ async def test_evm_unmined_transaction_timeout_is_submitted_unknown_E_EVM_NONCE(
     fake_base_provider: FakeEvmRpcProvider,
     dummy_evm_buy_request: ExecutionRequest,
 ) -> None:
-    """[[E-EVM-NONCE]] Transaction unconfirmed past receipt_timeout_seconds is SUBMITTED_UNKNOWN, not FAILED_FINAL."""
+    """[[E-EVM-NONCE]] Unconfirmed tx past receipt_timeout_seconds is SUBMITTED_UNKNOWN."""
     adapter = EvmAdapter(
         network=Network.base,
         config=test_config.execution.evm,
@@ -589,7 +591,7 @@ async def test_evm_receipt_confirmation_depth_E_EVM_EXIT(
     fake_base_provider: FakeEvmRpcProvider,
     dummy_evm_buy_request: ExecutionRequest,
 ) -> None:
-    """[[E-EVM-EXIT]] Requires execution.evm.receipt_confirmations blocks before applying confirmed fill."""
+    """[[E-EVM-EXIT]] Requires receipt_confirmations blocks before applying confirmed fill."""
     adapter = EvmAdapter(
         network=Network.base,
         config=test_config.execution.evm,
@@ -672,7 +674,7 @@ async def test_evm_replacement_receipt_on_either_hash_fulfills_intent_E_EVM_NONC
     fake_base_provider: FakeEvmRpcProvider,
     dummy_evm_buy_request: ExecutionRequest,
 ) -> None:
-    """[[E-EVM-NONCE]] Confirmed receipt on ANY hash in the replacement chain fulfills the intent."""
+    """[[E-EVM-NONCE]] Confirmed receipt on ANY hash in the replacement chain fulfills intent."""
     adapter = EvmAdapter(
         network=Network.base,
         config=test_config.execution.evm,

@@ -507,18 +507,12 @@ class SolanaAdapter:
         pre_balances = meta.get("preBalances", [])
         post_balances = meta.get("postBalances", [])
         spent_lamports = (
-            abs(pre_balances[0] - post_balances[0])
-            if pre_balances and post_balances
-            else 0
+            abs(pre_balances[0] - post_balances[0]) if pre_balances and post_balances else 0
         )
 
         pre_tokens = meta.get("preTokenBalances", [])
         post_tokens = meta.get("postTokenBalances", [])
-        tokens_raw = (
-            req.approved_quote.output_raw
-            if req
-            else 5_000_000_000
-        )
+        tokens_raw = req.approved_quote.output_raw if req else 5_000_000_000
         if pre_tokens and post_tokens:
             try:
                 pre_amt = int(pre_tokens[0]["uiTokenAmount"]["amount"])

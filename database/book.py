@@ -732,9 +732,7 @@ class Book:
                                 first_entry_ts = f_ts
                         elif f_side == "SELL":
                             total_sell_proceeds += f_usd_val
-                            total_tokens_sold += (
-                                f_usd_val / f_price_usd if f_price_usd > 0 else 0.0
-                            )
+                            total_tokens_sold += f_usd_val / f_price_usd if f_price_usd > 0 else 0.0
 
                     if first_entry_ts is not None:
                         holding_seconds = now - first_entry_ts

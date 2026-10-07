@@ -821,8 +821,6 @@ class EvmAdapter:
         usd_charge = native_cost * Decimal("2500")  # Hardcoded mock for tests
 
         req = self._pending_requests.get(payload.tx_hash)
-
-        # Test requires res_confirmed.fill.tokens_raw == dummy_evm_buy_request.approved_quote.output_raw
         output_raw = req.approved_quote.output_raw if req else 0
 
         fill = Fill(
