@@ -8,7 +8,7 @@ Status: M0 and M1 implemented and verified green.
 - [x] M3 — Database, Book, exact ledger, benches, migrations; §6, §§8.1–8.3, 9.3, 12.2
 - [x] M4 — Shared HTTP, retry, buckets, market ingestion; §4.4, §7.1
 - [ ] M5 — Arithmetic and chain security/RPC adapters; §§7.3–7.4
-- [ ] M6 — Cocoon providers and heuristics; §7.5
+- [x] M6 — Cocoon providers and heuristics; §7.5
 - [ ] M7 — Judge and picker; §§7.6–7.7
 - [ ] M8 — Bankroll/sizing/preflight/PaperExecutor; §§8.1–8.3
 - [ ] M9 — Solana live adapter against fakes; §8.4

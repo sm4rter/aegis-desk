@@ -385,9 +385,12 @@ def _extract_provider_fields(
             for s in info.get("socials", []):
                 if s.get("type") in ("twitter", "x"):
                     url = s.get("url", "")
-                    handle = url.rstrip("/").split("/")[-1].replace("@", "")
-                    out["social_handle"] = handle
-                    break
+                    from social.handle import validate_and_normalize_handle
+
+                    handle = validate_and_normalize_handle(url)
+                    if handle is not None:
+                        out["social_handle"] = handle
+                        break
 
     return out
 
