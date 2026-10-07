@@ -109,9 +109,7 @@ def decode_mint_account(
         if not ext_res.passed:
             return ext_res
 
-    program_name = (
-        "token_2022" if owner_program == TOKEN_2022_PROGRAM_ID else "spl_token"
-    )
+    program_name = "token_2022" if owner_program == TOKEN_2022_PROGRAM_ID else "spl_token"
     return CheckResult(
         passed=True,
         metrics={

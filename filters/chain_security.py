@@ -50,9 +50,7 @@ class ChainSecurityChecker:
         http_client: Any | None = None,
     ) -> None:
         self.config = config
-        self._filters: FiltersConfig = (
-            config.filters if isinstance(config, AppConfig) else config
-        )
+        self._filters: FiltersConfig = config.filters if isinstance(config, AppConfig) else config
 
         self.solana_checker = solana_checker or (
             SolanaSecurityChecker(rpc_client=None, config=config)

@@ -10,15 +10,18 @@ class TransientError(Exception):
         super().__init__(message)
         self.transient = True
 
+
 class PermanentError(Exception):
     def __init__(self, message: str):
         super().__init__(message)
         self.transient = False
 
+
 def calculate_backoff(attempt: int, initial: float = 2.0, cap: float = 30.0) -> float:
-    d = min(cap, initial * (2 ** attempt))
+    d = min(cap, initial * (2**attempt))
     half_d = d / 2.0
     return half_d + random.uniform(0, half_d)
+
 
 class SharedHttpClient:
     def __init__(self) -> None:

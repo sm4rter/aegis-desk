@@ -38,4 +38,3 @@ class TokenBucket:
                 wait_time = (1.0 - self.tokens) / self.rate_per_second
                 if wait_time > 0:
                     await self.clock.sleep(wait_time)
-

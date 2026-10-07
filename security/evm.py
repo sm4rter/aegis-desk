@@ -188,7 +188,7 @@ class EvmSecurityChecker:
         # Pick reason with highest severity
         chosen_reason = max(reasons, key=lambda r: REASON_SEVERITY.get(r, 0))
         disagreement = goplus_res.reason != hp_res.reason
-        transient = (goplus_res.transient and hp_res.transient)
+        transient = goplus_res.transient and hp_res.transient
 
         return CheckResult(
             passed=False,
@@ -202,4 +202,3 @@ class EvmSecurityChecker:
                 "disagreement": disagreement,
             },
         )
-

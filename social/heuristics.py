@@ -185,9 +185,7 @@ def compute_effort_score(
             and evidence.observation_window_days is not None
             and evidence.observation_window_days >= config.observation_window_days
         ):
-            observed_posts_per_day = (
-                evidence.observed_posts / evidence.observation_window_days
-            )
+            observed_posts_per_day = evidence.observed_posts / evidence.observation_window_days
             cadence_comp = min(
                 1.0,
                 max(0.0, observed_posts_per_day / config.cadence_posts_per_day_target),
@@ -199,9 +197,7 @@ def compute_effort_score(
             and evidence.observed_engagements > 0
             and evidence.verified_organic_engagements is not None
         ):
-            organic_ratio = (
-                evidence.verified_organic_engagements / evidence.observed_engagements
-            )
+            organic_ratio = evidence.verified_organic_engagements / evidence.observed_engagements
             engagement_comp = min(
                 1.0,
                 max(0.0, organic_ratio / config.organic_engagement_ratio_target),

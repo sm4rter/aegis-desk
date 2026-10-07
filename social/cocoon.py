@@ -35,9 +35,7 @@ class Cocoon:
         self.config: SocialConfig = getattr(config, "social", config)
         self.clock = clock
         self.provider = (
-            provider
-            if provider is not None
-            else create_social_provider(self.config, http_client)
+            provider if provider is not None else create_social_provider(self.config, http_client)
         )
         self._cache: dict[str, tuple[float, SocialResult]] = {}
 

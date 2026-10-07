@@ -15,6 +15,7 @@ class Stage0:
                 result.append(item)
         return result
 
+
 class Stage1:
     def normalize(self, raw: dict[str, Any]) -> NormalizedToken:
         return NormalizedToken(

@@ -107,9 +107,8 @@ class HttpJsonSocialProvider:
             if is_mock:
                 use_get = "get" in getattr(self.http_client, "_mock_children", {})
             else:
-                use_get = (
-                    hasattr(self.http_client, "get")
-                    and not hasattr(self.http_client, "request_json")
+                use_get = hasattr(self.http_client, "get") and not hasattr(
+                    self.http_client, "request_json"
                 )
 
             if not use_get and hasattr(self.http_client, "request_json"):
@@ -348,9 +347,7 @@ class PublicPageSocialProvider:
 
             # Public profile page
             has_domain = (
-                "token.com" in lower_text
-                or "http" in lower_text
-                or "userurl" in lower_text
+                "token.com" in lower_text or "http" in lower_text or "userurl" in lower_text
             )
             evidence = SocialEffortEvidence(
                 domain_verified=has_domain,
