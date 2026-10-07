@@ -87,6 +87,13 @@ class OperationalReason(str, Enum):
     circuit_halt = "circuit_halt"
     entry_frozen = "entry_frozen"
     reservation_lost = "reservation_lost"
+    size_below_minimum = "size_below_minimum"
+    cost_budget_exceeded = "cost_budget_exceeded"
+    preflight_failed = "preflight_failed"
+    quote_expired = "quote_expired"
+    untrusted_bankroll = "untrusted_bankroll"
+    insufficient_funds = "insufficient_funds"
+    persistence_failed = "persistence_failed"
     unhandled_exception = "unhandled_exception"
     provider_outage = "provider_outage"
     budget_exhausted = "budget_exhausted"
@@ -472,6 +479,26 @@ class IntentRequest(BaseModel):
     desired_stage: Stage
     cost_evidence: dict[str, Any] = Field(default_factory=dict)
     parent_intent_id: int | None = None
+
+
+class OrderIntent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: int
+    side: str
+    network: Network
+    token_address: str
+    state: str = "CREATED"
+    signature: str | None = None
+    size_usd: float | None = None
+    tokens: float | None = None
+    slippage_bps: int | None = None
+    created_at: int = Field(ge=0)
+    updated_at: int = Field(ge=0)
+    detail_json: str | None = None
+    position_key: str | None = None
+    action: str | None = None
+    parent_intent_id: int | None = None
+    expected_version: int | None = None
 
 
 class SignedPayload(BaseModel):

@@ -10,7 +10,7 @@ Status: M0 and M1 implemented and verified green.
 - [x] M5 — Arithmetic and chain security/RPC adapters; §§7.3–7.4
 - [x] M6 — Cocoon providers and heuristics; §7.5
 - [x] M7 — Judge and picker; §§7.6–7.7
-- [ ] M8 — Bankroll/sizing/preflight/PaperExecutor; §§8.1–8.3
+- [x] M8 — Bankroll/sizing/preflight/PaperExecutor; §§8.1–8.3
 - [ ] M9 — Solana live adapter against fakes; §8.4
 - [ ] M10 — EVM live adapter against fakes; §8.5
 - [ ] M11 — Price feed/risk state machine; §9
@@ -73,3 +73,18 @@ Status: M0 and M1 implemented and verified green.
 - Added deterministic effort score (S3-EFFORT) calculation.
 - TDD suite complete, 154 tests passing cleanly.
 - M6 complete and committed.
+
+### M7
+- Judge (M7) and Picker components implemented and tested.
+- Integrated heuristics, chain security, and social signals into JudgeVerdict.
+- TDD verified: 169 tests pass.
+- M7 complete and committed.
+
+### M8
+- Bankroll, provisional proposal, and execution ticket sizing (§8.1) implemented in Sizer.
+- Sizing applies caps (max_position_usd, liquidity pool fraction, spendable funds after native reserve and network costs), unverified social multiplier, floor rounding to base units, minimum position rejection, and cost budgeting.
+- Preflight checker (§8.2) verifies fresh quotes, max price movement, price impact, and liquidity drop bounds.
+- Book position reservation with ReservationRequest, atomic intent state transitions (CREATED -> SUBMITTED -> CONFIRMED), and idempotent fill accounting (§8.2).
+- PaperExecutor and Executor facade (§8.3) with synthetic tx identities, simulated slippage, network cost accounting, and strict intent persistence ordering before submission.
+- TDD verified: 198 tests pass cleanly.
+

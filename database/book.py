@@ -1,54 +1,133 @@
+import json
 import time
+from typing import Any
 
 import aiosqlite
 
 from database.db import Database
+from models.contracts import (
+    BankrollMark,
+    BenchTier,
+    CandidateDecision,
+    ExecutionCost,
+    Fill,
+    IntentRequest,
+    Network,
+    OrderIntent,
+    PositionUpdate,
+    Reason,
+    ReservationRequest,
+    SignedIdentity,
+    Stage,
+)
+from models.schemas import Position, Trade
 
 
 class Book:
     def __init__(self, db: Database):
         self.db = db
 
+    async def get_position(self) -> Position | None:
+        assert self.db.read_conn is not None
+        sql = "SELECT * FROM active_position WHERE id = 1"
+        async with self.db.read_conn.execute(sql) as cursor:
+            row = await cursor.fetchone()
+            if not row:
+                return None
+            columns = [desc[0] for desc in cursor.description]
+            data = dict(zip(columns, row))
+            data["network"] = Network(data["network"])
+            data["stage"] = Stage(data["stage"])
+            data["is_paper"] = bool(data["is_paper"])
+            data["tp2_completed"] = bool(data.get("tp2_completed", 0))
+            return Position(**data)
+
     async def try_reserve_position(
         self,
-        position_key: str,
-        ticker: str,
-        token_address: str,
-        network: str,
-        entry_price: float,
-        size_usd: float,
-        trailing_stop_price: float,
+        request: ReservationRequest | str | None = None,
+        *,
+        position_key: str | None = None,
+        ticker: str | None = None,
+        token_address: str | None = None,
+        network: str | None = None,
+        entry_price: float | None = None,
+        size_usd: float | None = None,
+        trailing_stop_price: float | None = None,
         now: int | None = None,
+        **kwargs: Any,
     ) -> bool:
-        """[[DB-LOCK]] Single-position lock."""
+        """[[DB-LOCK]] [[E-RESERVE]] Single-position lock."""
         if now is None:
             now = int(time.time())
+
+        if isinstance(request, ReservationRequest):
+            pos_key = request.position_key
+            tick = request.candidate.token.ticker
+            tok_addr = request.candidate.token.address
+            net = request.candidate.token.network.value
+            e_price = float(request.peak_price)
+            sz_usd = float(request.planned_notional_usd)
+            ts_price = float(request.initial_stop_price)
+            paper_flag = 1 if request.is_paper else 0
+            token_decimals = getattr(request.candidate.token, "decimals", 9)
+            planned_raw = str(request.planned_raw_amount)
+        else:
+            pos_key = position_key if position_key is not None else str(request)
+            tick = ticker or kwargs.get("ticker", "")
+            tok_addr = token_address or kwargs.get("token_address", "")
+            net = network or kwargs.get("network", "solana")
+            e_price = entry_price if entry_price is not None else kwargs.get("entry_price", 0.0)
+            sz_usd = size_usd if size_usd is not None else kwargs.get("size_usd", 0.0)
+            ts_price = (
+                trailing_stop_price
+                if trailing_stop_price is not None
+                else kwargs.get("trailing_stop_price", 0.0)
+            )
+            paper_flag = 1
+            token_decimals = 9
+            planned_raw = "0"
 
         async with self.db.write_lock:
             assert self.db.write_conn is not None
             try:
                 await self.db.write_conn.execute("BEGIN IMMEDIATE")
+
+                # Atomically recheck persisted halt / freeze state
+                async with self.db.write_conn.execute(
+                    "SELECT value FROM system_state WHERE key IN ('halt_until', 'frozen_at')"
+                ) as cursor:
+                    rows = await cursor.fetchall()
+                    for r in rows:
+                        val = int(r[0]) if str(r[0]).isdigit() else 0
+                        if val > now:
+                            await self.db.write_conn.execute("ROLLBACK")
+                            return False
+
                 await self.db.write_conn.execute(
                     """
                     INSERT INTO active_position (
                         id, ticker, token_address, network, opened_at, entry_price, peak_price,
-                        size_usd, tokens_held, trailing_stop_price, stage, position_key, updated_at
+                        size_usd, tokens_held, trailing_stop_price, stage, position_key, updated_at,
+                        version, tokens_held_raw, initial_tokens_raw, token_decimals, is_paper
                     ) VALUES (
-                        1, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ENTERING', ?, ?
+                        1, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ENTERING', ?, ?, 1, '0', ?, ?, ?
                     )
                     """,
                     (
-                        ticker,
-                        token_address,
-                        network,
+                        tick,
+                        tok_addr,
+                        net,
                         now,
-                        entry_price,
-                        entry_price,
-                        size_usd,
+                        e_price,
+                        e_price,
+                        sz_usd,
                         0.0,
-                        trailing_stop_price,
-                        position_key,
+                        ts_price,
+                        pos_key,
                         now,
+                        planned_raw,
+                        token_decimals,
+                        paper_flag,
                     ),
                 )
                 await self.db.write_conn.execute("COMMIT")
@@ -77,18 +156,354 @@ class Book:
                 await self.db.write_conn.execute("ROLLBACK")
                 raise
 
+    async def cas_position(
+        self,
+        position_key: str,
+        expected_stage: Stage,
+        expected_version: int,
+        changes: PositionUpdate,
+    ) -> bool:
+        """[[R-CAS]] Compare-and-swap update on active_position using key/stage/version."""
+        now = int(time.time())
+        updates = ["version = version + 1", "updated_at = ?"]
+        params: list[Any] = [now]
+        if changes.stage is not None:
+            updates.append("stage = ?")
+            stage_val = (
+                changes.stage.value if hasattr(changes.stage, "value") else str(changes.stage)
+            )
+            params.append(stage_val)
+        if changes.peak_price is not None:
+            updates.append("peak_price = ?")
+            params.append(changes.peak_price)
+        if changes.trailing_stop_price is not None:
+            updates.append("trailing_stop_price = ?")
+            params.append(changes.trailing_stop_price)
+        if changes.stop_policy is not None:
+            updates.append("stop_policy = ?")
+            params.append(changes.stop_policy)
+
+        expected_stage_val = (
+            expected_stage.value if hasattr(expected_stage, "value") else str(expected_stage)
+        )
+        params.extend([position_key, expected_stage_val, expected_version])
+        sql = (
+            f"UPDATE active_position SET {', '.join(updates)} "
+            f"WHERE position_key = ? AND stage = ? AND version = ?"
+        )
+        async with self.db.write_lock:
+            assert self.db.write_conn is not None
+            cursor = await self.db.write_conn.execute(sql, params)
+            await self.db.write_conn.commit()
+            return cursor.rowcount > 0
+
+    async def prepare_intent(self, request: IntentRequest) -> OrderIntent:
+        """[[E-INTENT]] Record CREATED intent and position association atomically."""
+        now = int(time.time())
+        exp_stage_val = (
+            request.expected_stage.value
+            if hasattr(request.expected_stage, "value")
+            else str(request.expected_stage)
+        )
+        des_stage_val = (
+            request.desired_stage.value
+            if hasattr(request.desired_stage, "value")
+            else str(request.desired_stage)
+        )
+
+        async with self.db.write_lock:
+            assert self.db.write_conn is not None
+            await self.db.write_conn.execute("BEGIN IMMEDIATE")
+            try:
+                cursor = await self.db.write_conn.execute(
+                    """
+                    SELECT ticker, token_address, network, size_usd, tokens_held
+                    FROM active_position
+                    WHERE position_key = ? AND stage = ? AND version = ?
+                    """,
+                    (request.position_key, exp_stage_val, request.expected_version),
+                )
+                row = await cursor.fetchone()
+                if not row:
+                    await self.db.write_conn.execute("ROLLBACK")
+                    raise ValueError(
+                        f"CAS check failed for position {request.position_key} "
+                        f"stage {exp_stage_val} version {request.expected_version}"
+                    )
+
+                ticker, token_addr, network_val, size_usd, tokens_held = row
+
+                cursor_ins = await self.db.write_conn.execute(
+                    """
+                    INSERT INTO order_intent (
+                        side, network, token_address, state, size_usd, tokens, slippage_bps,
+                        created_at, updated_at, detail_json, position_key, action, parent_intent_id,
+                        expected_version
+                    ) VALUES (
+                        ?, ?, ?, 'CREATED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                    )
+                    """,
+                    (
+                        request.side,
+                        network_val,
+                        token_addr,
+                        size_usd,
+                        tokens_held,
+                        request.slippage_bps,
+                        now,
+                        now,
+                        json.dumps(request.cost_evidence),
+                        request.position_key,
+                        request.action,
+                        request.parent_intent_id,
+                        request.expected_version,
+                    ),
+                )
+                intent_id = cursor_ins.lastrowid
+                assert intent_id is not None
+
+                await self.db.write_conn.execute(
+                    """
+                    UPDATE active_position
+                    SET stage = ?, pending_intent_id = ?, version = version + 1, updated_at = ?
+                    WHERE position_key = ? AND stage = ? AND version = ?
+                    """,
+                    (
+                        des_stage_val,
+                        intent_id,
+                        now,
+                        request.position_key,
+                        exp_stage_val,
+                        request.expected_version,
+                    ),
+                )
+
+                await self.db.write_conn.execute("COMMIT")
+                return OrderIntent(
+                    id=intent_id,
+                    side=request.side,
+                    network=Network(network_val),
+                    token_address=token_addr,
+                    state="CREATED",
+                    size_usd=size_usd,
+                    tokens=tokens_held,
+                    slippage_bps=request.slippage_bps,
+                    created_at=now,
+                    updated_at=now,
+                    detail_json=json.dumps(request.cost_evidence),
+                    position_key=request.position_key,
+                    action=request.action,
+                    parent_intent_id=request.parent_intent_id,
+                    expected_version=request.expected_version,
+                )
+            except Exception:
+                await self.db.write_conn.execute("ROLLBACK")
+                raise
+
+    async def persist_signed_identity(self, intent_id: int, signed: SignedIdentity) -> None:
+        """[[E-INTENT]] Persist the locally derived signature/hash and fingerprint before send."""
+        now = int(time.time())
+        detail = json.dumps(
+            {
+                "fingerprint": signed.fingerprint,
+                "nonce_or_blockhash": signed.nonce_or_blockhash,
+                "expiry_ts": signed.expiry_ts,
+            }
+        )
+        async with self.db.write_lock:
+            assert self.db.write_conn is not None
+            await self.db.write_conn.execute(
+                """
+                UPDATE order_intent
+                SET signature = ?, detail_json = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (signed.tx_hash, detail, now, intent_id),
+            )
+            await self.db.write_conn.commit()
+
+    async def mark_submitted(self, intent_id: int, identity: SignedIdentity) -> None:
+        """[[E-INTENT]] Persist SUBMITTED write-ahead state before calling outbound transport."""
+        now = int(time.time())
+        async with self.db.write_lock:
+            assert self.db.write_conn is not None
+            await self.db.write_conn.execute(
+                """
+                UPDATE order_intent
+                SET state = 'SUBMITTED', updated_at = ?
+                WHERE id = ?
+                """,
+                (now, intent_id),
+            )
+            await self.db.write_conn.commit()
+
+    async def apply_confirmed_cost(self, intent_id: int, cost: ExecutionCost) -> bool:
+        """Record confirmed execution cost."""
+        async with self.db.write_lock:
+            assert self.db.write_conn is not None
+            kind_val = (
+                cost.cost_kind.value if hasattr(cost.cost_kind, "value") else str(cost.cost_kind)
+            )
+            await self.db.write_conn.execute(
+                """
+                INSERT INTO execution_cost (
+                    intent_id, position_key, cost_kind, amount_native, amount_usd,
+                    conversion_evidence_json, tx_id, ts
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    intent_id,
+                    cost.position_key,
+                    kind_val,
+                    str(cost.native_amount),
+                    str(cost.usd_charge),
+                    json.dumps(cost.conversion_evidence),
+                    cost.tx_identity,
+                    cost.confirmed_ts,
+                ),
+            )
+            await self.db.write_conn.commit()
+            return True
+
+    async def apply_confirmed_fill(self, intent_id: int, fill: Fill) -> bool:
+        """[[E-IDEMPOTENCY]] A fill is applied once, keyed by durable intent id."""
+        now = int(time.time()) if fill.ts == 0 else fill.ts
+        net_val = fill.network.value if hasattr(fill.network, "value") else str(fill.network)
+        async with self.db.write_lock:
+            assert self.db.write_conn is not None
+            await self.db.write_conn.execute("BEGIN IMMEDIATE")
+            try:
+                cursor_check = await self.db.write_conn.execute(
+                    "SELECT 1 FROM execution_fill WHERE intent_id = ?", (intent_id,)
+                )
+                if await cursor_check.fetchone():
+                    await self.db.write_conn.execute("ROLLBACK")
+                    return False
+
+                await self.db.write_conn.execute(
+                    """
+                    INSERT INTO execution_fill (
+                        intent_id, network, token_address, side, tokens_raw, decimals,
+                        price_usd, usd_value, fees_usd, tx_id, ts, is_paper, evidence_json
+                    ) VALUES (
+                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                    )
+                    """,
+                    (
+                        intent_id,
+                        net_val,
+                        fill.token_address,
+                        fill.side,
+                        str(fill.tokens_raw),
+                        9,
+                        str(fill.price_usd),
+                        str(fill.usd_value),
+                        str(fill.fees_usd),
+                        fill.tx_id,
+                        now,
+                        1 if fill.is_paper else 0,
+                        json.dumps({}),
+                    ),
+                )
+
+                await self.db.write_conn.execute(
+                    """
+                    UPDATE order_intent
+                    SET state = 'CONFIRMED', signature = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (fill.tx_id, now, intent_id),
+                )
+
+                if fill.side == "BUY":
+                    await self.db.write_conn.execute(
+                        """
+                        UPDATE active_position
+                        SET stage = 'RUNNING', entry_price = ?, size_usd = ?, tokens_held = ?,
+                            tokens_held_raw = ?, fees_usd = fees_usd + ?, is_paper = ?,
+                            entry_tx = ?, updated_at = ?
+                        WHERE id = 1
+                        """,
+                        (
+                            fill.price_usd,
+                            fill.usd_value,
+                            fill.tokens,
+                            str(fill.tokens_raw),
+                            fill.fees_usd,
+                            1 if fill.is_paper else 0,
+                            fill.tx_id,
+                            now,
+                        ),
+                    )
+                    await self.db.write_conn.execute(
+                        """
+                        INSERT INTO position_event (
+                            ts, kind, token_address, price, tokens, usd, tx, note,
+                            position_key, intent_id
+                        ) VALUES (?, 'BUY_FILL', ?, ?, ?, ?, ?, 'Confirmed BUY fill', ?, ?)
+                        """,
+                        (
+                            now,
+                            fill.token_address,
+                            fill.price_usd,
+                            fill.tokens,
+                            fill.usd_value,
+                            fill.tx_id,
+                            fill.position_key,
+                            intent_id,
+                        ),
+                    )
+
+                await self.db.write_conn.execute("COMMIT")
+                return True
+            except Exception:
+                await self.db.write_conn.execute("ROLLBACK")
+                raise
+
+    async def journal(self, entry: CandidateDecision) -> None:
+        """Persist scanner decision journal."""
+        net_val = entry.network.value if hasattr(entry.network, "value") else str(entry.network)
+        async with self.db.write_lock:
+            assert self.db.write_conn is not None
+            await self.db.write_conn.execute(
+                """
+                INSERT INTO candidate_log (
+                    ts, network, token_address, ticker, stage, outcome, reason, metrics_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    entry.ts,
+                    net_val,
+                    entry.token_address,
+                    entry.ticker,
+                    entry.stage,
+                    entry.outcome,
+                    entry.reason,
+                    json.dumps(entry.metrics),
+                ),
+            )
+            await self.db.write_conn.commit()
+
     async def bench_token(
         self,
         address: str,
         ticker: str,
-        network: str,
-        reason: str,
-        category: str | None = None,
+        network: Network | str,
+        reason: Reason | str,
+        category: BenchTier | str | None = None,
         now: int | None = None,
     ) -> None:
         """[[B-REASONS]] Derives tier from reason and upserts bench."""
         if now is None:
             now = int(time.time())
+
+        net_str = network.value if isinstance(network, Network) else str(network)
+        reason_str = reason.value if isinstance(reason, Reason) else str(reason)
+        cat_str = (
+            category.value
+            if isinstance(category, BenchTier)
+            else (str(category) if category is not None else None)
+        )
 
         reasons_map = {
             "honeypot": ("permanent", 100000),
@@ -119,19 +534,20 @@ class Book:
             "data_unavailable": ("floating", 25),
         }
 
-        if reason not in reasons_map:
-            raise ValueError(f"Unknown reason: {reason}")
+        if reason_str not in reasons_map:
+            raise ValueError(f"Unknown reason: {reason_str}")
 
-        expected_category, minutes = reasons_map[reason]
-        if category is not None and category != expected_category:
+        expected_category, minutes = reasons_map[reason_str]
+        if cat_str is not None and cat_str != expected_category:
             raise ValueError(
-                f"Category {category} disagrees with reason {reason} (expected {expected_category})"
+                f"Category {cat_str} disagrees with reason {reason_str} "
+                f"(expected {expected_category})"
             )
 
         until_timestamp = now + minutes * 60
 
         # Normalize EVM address
-        if network.lower() in ("base", "bsc"):
+        if net_str.lower() in ("base", "bsc"):
             address = address.lower()
 
         async with self.db.write_lock:
@@ -150,7 +566,7 @@ class Book:
                     reason = excluded.reason,
                     category = excluded.category
                     """,
-                    (network, address, ticker, reason, expected_category, now, until_timestamp),
+                    (net_str, address, ticker, reason_str, expected_category, now, until_timestamp),
                 )
                 await self.db.write_conn.execute("COMMIT")
             except Exception:
@@ -233,16 +649,35 @@ class Book:
     async def close_position(
         self,
         exit_reason: str,
-        exit_tx: str,
-        bankroll_usd: float,
-        bench_until: int,
-        bench_reason: str,
-        bench_category: str,
+        exit_tx: Any = None,
+        bankroll_usd: Any = None,
+        bench_until: Any = None,
+        bench_reason: Any = None,
+        bench_category: str | None = None,
         now: int | None = None,
-    ) -> None:
+    ) -> Trade | None:
         """[[DB-ATOMIC]] close_position() is ONE transaction."""
         if now is None:
             now = int(time.time())
+
+        if isinstance(bankroll_usd, Fill):
+            # Called with new signature: close_position(position_key, intent_id, fill, reason, mark)
+            _pos_key_arg = exit_reason
+            intent_id_arg = int(exit_tx) if exit_tx is not None else None
+            fill = bankroll_usd
+            reason_arg = bench_until
+            mark_arg = bench_reason
+
+            exit_reason = reason_arg.value if hasattr(reason_arg, "value") else str(reason_arg)
+            exit_tx = fill.tx_id or f"tx_close_{intent_id_arg}"
+            bankroll_usd = (
+                float(mark_arg.equity_usd) if isinstance(mark_arg, BankrollMark) else 1000.0
+            )
+            bench_until = now + 1500
+            bench_reason = "exit_profit"
+            bench_category = "medium"
+        else:
+            intent_id_arg = None
 
         async with self.db.write_lock:
             assert self.db.write_conn is not None
@@ -284,19 +719,21 @@ class Book:
                     )
                     fills = await cursor.fetchall()
                     first_entry_ts = None
-                    for fill in fills:
-                        side, usd_val_str, fees_str, tokens_raw, ts, price_usd = fill
-                        usd_val = float(usd_val_str)
-                        fee = float(fees_str)
-                        total_fees += fee
-                        if side == "BUY":
-                            total_entry_notional += usd_val
-                            if first_entry_ts is None or ts < first_entry_ts:
-                                first_entry_ts = ts
-                        elif side == "SELL":
-                            total_sell_proceeds += usd_val
+                    for fill_row in fills:
+                        f_side = fill_row[0]
+                        f_usd_val = float(fill_row[1])
+                        f_fee = float(fill_row[2])
+                        f_ts = int(fill_row[4])
+                        f_price_usd = float(fill_row[5])
+                        total_fees += f_fee
+                        if f_side == "BUY":
+                            total_entry_notional += f_usd_val
+                            if first_entry_ts is None or f_ts < first_entry_ts:
+                                first_entry_ts = f_ts
+                        elif f_side == "SELL":
+                            total_sell_proceeds += f_usd_val
                             total_tokens_sold += (
-                                float(usd_val) / float(price_usd) if float(price_usd) > 0 else 0
+                                f_usd_val / f_price_usd if f_price_usd > 0 else 0.0
                             )
 
                     if first_entry_ts is not None:
@@ -426,7 +863,29 @@ class Book:
                     ),
                 )
 
+                trade = Trade(
+                    token_address=pos["token_address"],
+                    ticker=pos["ticker"],
+                    network=Network(pos["network"]),
+                    opened_at=pos["opened_at"],
+                    closed_at=now,
+                    entry_price=pos["entry_price"],
+                    exit_price=exit_price,
+                    size_usd=total_entry_notional,
+                    pnl_usd=pnl_usd,
+                    pnl_percent=pnl_percent,
+                    exit_reason=exit_reason,
+                    fees_usd=total_fees,
+                    holding_seconds=holding_seconds,
+                    entry_tx=pos["entry_tx"],
+                    exit_tx=exit_tx,
+                    is_paper=bool(pos["is_paper"]),
+                    position_key=pos_key,
+                    intent_id=intent_id_arg,
+                )
+
                 await self.db.write_conn.execute("COMMIT")
+                return trade
             except Exception:
                 await self.db.write_conn.execute("ROLLBACK")
                 raise

@@ -1,4 +1,5 @@
 import asyncio
+from typing import Any, Sequence
 
 import aiosqlite
 
@@ -220,6 +221,17 @@ class Database:
 
             if version > 2:
                 raise ValueError(f"Unknown newer database schema version: {version}")
+
+    async def fetch_one(self, sql: str, params: Sequence[Any] = ()) -> aiosqlite.Row | None:
+        assert self.read_conn is not None
+        async with self.read_conn.execute(sql, params) as cursor:
+            return await cursor.fetchone()
+
+    async def fetch_all(self, sql: str, params: Sequence[Any] = ()) -> list[aiosqlite.Row]:
+        assert self.read_conn is not None
+        async with self.read_conn.execute(sql, params) as cursor:
+            rows = await cursor.fetchall()
+            return list(rows)
 
     async def close(self) -> None:
         if self.write_conn:
