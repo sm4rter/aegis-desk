@@ -1,18 +1,34 @@
-# aegis_desk — completed build specification
+# AEGIS Desk — read-only paper scanner
 
-**Specification ready; trading software has not been implemented or tested.**
+The scanner reads public GeckoTerminal new-pool data and reports pools that pass the configured
+market-data filters. It runs in paper mode, does not load wallet or LLM credentials, and never
+signs or broadcasts transactions. It does not perform contract-security, social, or LLM review,
+so a reported pool is not a trade recommendation.
 
-`SPEC.md` combines the original v2 §§0–6.3 with a newly authored §§7–15 and Appendices A–C,
-requested by the user. Original text is archived in `sources/ORIGINAL_SPEC.md`; the lighter
-prompt remains `LIGHT_SPEC.txt`. SOURCE_MANIFEST.json records provenance.
+## Browser dashboard
 
-Deliverables in the parent directory:
-- `AEGIS_SECTIONS_7_TO_15.md`: standalone authored continuation.
-- `AEGIS_BUILD_PROMPT_COMPLETED.md`: complete combined build prompt, identical to SPEC.md.
+Start the local dashboard:
 
-The plan defines the pipeline, sizing/execution, risk/recovery, interfaces, additive configuration,
-15 milestones and 12 acceptance gates. Independent document reviews and their parent adjudication
-are in `reviews/REVIEW_LOG.md`. Document checks pass; that is not application-test or live-readiness proof.
+```bash
+./.venv/bin/python main.py dashboard
+```
 
-Begin implementation at M0 in PROGRESS.md. No real wallets, project secrets or mainnet transactions
-were used. Production/live deployment is explicitly separate from an offline-tested build.
+Open <http://127.0.0.1:8765>, then choose **Run market scan**. The dashboard shows the latest
+scan, rejection breakdown, recent scan history, and market-filter matches. Results stay in memory
+until the dashboard process stops. The server binds to localhost and adds no new dependencies.
+
+## Command-line scanner
+
+Run continuously:
+
+```bash
+./.venv/bin/python main.py run
+```
+
+Run one scan cycle and exit:
+
+```bash
+./.venv/bin/python main.py run --once
+```
+
+The scanner makes read-only public API requests. Press Ctrl+C to stop the continuous scan.

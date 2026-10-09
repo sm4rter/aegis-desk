@@ -1,4 +1,8 @@
+import pytest
+
 from execution.recovery import startup_recovery
+
+pytestmark = pytest.mark.recovery
 
 
 def test_reconcile() -> None:

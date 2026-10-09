@@ -337,20 +337,23 @@ class SolanaAdapter:
         # Compute ATAs for WSOL and target token, and allow them
         try:
             from solders.pubkey import Pubkey
+
             WSOL = Pubkey.from_string("So11111111111111111111111111111111111111112")
             TOKEN_PROGRAM_ID = Pubkey.from_string("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA")
-            ASSOCIATED_TOKEN_PROGRAM_ID = Pubkey.from_string("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL")
+            ASSOCIATED_TOKEN_PROGRAM_ID = Pubkey.from_string(
+                "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+            )
 
             wsol_ata = Pubkey.find_program_address(
                 [bytes(self.keypair.pubkey()), bytes(TOKEN_PROGRAM_ID), bytes(WSOL)],
-                ASSOCIATED_TOKEN_PROGRAM_ID
+                ASSOCIATED_TOKEN_PROGRAM_ID,
             )[0]
             allowed_destinations.add(str(wsol_ata))
 
             target_mint = Pubkey.from_string(request.token_address)
             target_ata = Pubkey.find_program_address(
                 [bytes(self.keypair.pubkey()), bytes(TOKEN_PROGRAM_ID), bytes(target_mint)],
-                ASSOCIATED_TOKEN_PROGRAM_ID
+                ASSOCIATED_TOKEN_PROGRAM_ID,
             )[0]
             allowed_destinations.add(str(target_ata))
         except Exception:
@@ -541,13 +544,17 @@ class SolanaAdapter:
             failed_cost = None
             fee = meta.get("fee", 0)
             if fee > 0 and req is not None:
-                fees_usd = Decimal(str(fee)) * req.approved_quote.reference_price / Decimal("1000000000")
+                fees_usd = (
+                    Decimal(str(fee)) * req.approved_quote.reference_price / Decimal("1000000000")
+                )
                 failed_cost = ExecutionCost(
                     intent_id=payload.intent_id,
                     position_key=req.position_key,
                     native_amount=fee,
                     usd_charge=fees_usd,
-                    conversion_evidence={"sol_price_used": float(req.approved_quote.reference_price)},
+                    conversion_evidence={
+                        "sol_price_used": float(req.approved_quote.reference_price)
+                    },
                     tx_identity=payload.tx_hash,
                     confirmed_ts=now,
                     cost_kind=CostKind.GAS,

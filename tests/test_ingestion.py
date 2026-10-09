@@ -6,19 +6,36 @@ from models.contracts import Network
 
 
 @pytest.mark.asyncio
-async def test_geckoterminal_stub() -> None:
-    client = GeckoTerminalClient()
+async def test_geckoterminal_client_fetches_requested_page() -> None:
+    from unittest.mock import AsyncMock
+
+    http_client = AsyncMock()
+    pool = {"id": "solana_pool", "attributes": {"address": "pool"}}
+    http_client.request_json.return_value = {"data": [pool]}
+    client = GeckoTerminalClient(http_client)
     assert client.base_url == "https://api.geckoterminal.com/api/v2"
-    res = await client.get_pools(Network.solana)
-    assert isinstance(res, list)
+    res = await client.get_pools(Network.solana, page=2)
+    assert res == [pool]
+    http_client.request_json.assert_awaited_once_with(
+        "GET",
+        "https://api.geckoterminal.com/api/v2/networks/solana/new_pools",
+        params={"page": 2},
+        headers={"Accept": "application/json", "User-Agent": "aegis-desk/0.1"},
+    )
 
 
 @pytest.mark.asyncio
-async def test_dexscreener_stub() -> None:
-    client = DexScreenerClient()
-    assert client.base_url == "https://api.dexscreener.com/latest/dex"
-    res = await client.get_pools(Network.solana)
-    assert isinstance(res, list)
+async def test_dexscreener_client_uses_profiles_endpoint() -> None:
+    from unittest.mock import AsyncMock
+
+    http_client = AsyncMock()
+    http_client.request_json.return_value = []
+    client = DexScreenerClient(http_client)
+    assert await client.get_latest_profiles() == []
+    assert (
+        http_client.request_json.await_args.args[1]
+        == "https://api.dexscreener.com/token-profiles/latest/v1"
+    )
 
 
 def test_stage0_dedup() -> None:

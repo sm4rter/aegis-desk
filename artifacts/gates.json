@@ -1,0 +1,34 @@
+{
+  "G0_Python": {
+    "passed": true,
+    "output": "Python 3.11.15\n"
+  },
+  "G0_PipCheck": {
+    "passed": true,
+    "output": "No broken requirements found.\n"
+  },
+  "G1_Ruff_Check": {
+    "passed": true,
+    "output": "All checks passed!\n"
+  },
+  "G1_Ruff_Format": {
+    "passed": true,
+    "output": "124 files already formatted\n"
+  },
+  "G2_Mypy": {
+    "passed": true,
+    "output": "pyproject.toml: note: unused section(s): module = ['aioresponses.*', 'solana.*']\nSuccess: no issues found in 109 source files\n"
+  },
+  "G3_Pytest": {
+    "passed": true,
+    "output": "........................................................................ [ 27%]\n........................................................................ [ 54%]\n........................................................................ [ 81%]\n..................................................                       [100%]\n=============================== warnings summary ===============================\n.venv/lib/python3.11/site-packages/web3/providers/legacy_websocket.py:24\n  /Users/johan/Documents/m"
+  },
+  "G4_CheckRepo": {
+    "passed": true,
+    "output": "G4 pass\n"
+  },
+  "G5_Recovery": {
+    "passed": false,
+    "output": "\n=============================== warnings summary ===============================\n.venv/lib/python3.11/site-packages/web3/providers/legacy_websocket.py:24\n  /Users/johan/Documents/moneybot/aegis_desk/.venv/lib/python3.11/site-packages/web3/providers/legacy_websocket.py:24: DeprecationWarning: websockets.client.connect is deprecated\n    from websockets.client import (\n\n.venv/lib/python3.11/site-packages/websockets/legacy/__init__.py:6\n  /Users/johan/Documents/moneybot/aegis_desk/.venv/lib/python3"
+  }
+}

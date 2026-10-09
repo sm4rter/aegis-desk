@@ -6,7 +6,8 @@ import pytest
 from database.book import Book
 from database.db import Database
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.recovery]
+
 
 
 async def test_book_try_reserve_position(tmp_path: Path) -> None:

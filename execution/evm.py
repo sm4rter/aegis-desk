@@ -621,15 +621,15 @@ class EvmAdapter:
 
                 # Validate EVM function selector
                 permitted_selectors = {
-                    "0x38ed1739", # swapExactTokensForTokens
-                    "0x8803dbee", # swapTokensForExactTokens
-                    "0x7ff36ab5", # swapExactETHForTokens
-                    "0x18cbafe5", # swapTokensForExactETH
-                    "0x4a25d94a", # swapExactTokensForETH
-                    "0xfb3bdb41", # swapETHForExactTokens
-                    "0x5c11d795", # swapExactTokensForTokensSupportingFeeOnTransferTokens
-                    "0xb6f9de95", # swapExactETHForTokensSupportingFeeOnTransferTokens
-                    "0x791ac947", # swapExactTokensForETHSupportingFeeOnTransferTokens
+                    "0x38ed1739",  # swapExactTokensForTokens
+                    "0x8803dbee",  # swapTokensForExactTokens
+                    "0x7ff36ab5",  # swapExactETHForTokens
+                    "0x18cbafe5",  # swapTokensForExactETH
+                    "0x4a25d94a",  # swapExactTokensForETH
+                    "0xfb3bdb41",  # swapETHForExactTokens
+                    "0x5c11d795",  # swapExactTokensForTokensSupportingFeeOnTransferTokens
+                    "0xb6f9de95",  # swapExactETHForTokensSupportingFeeOnTransferTokens
+                    "0x791ac947",  # swapExactTokensForETHSupportingFeeOnTransferTokens
                 }
                 if tx_dict["data"][:10] not in permitted_selectors:
                     raise ValueError(f"Unpermitted EVM function selector: {tx_dict['data'][:10]}")
@@ -796,8 +796,14 @@ class EvmAdapter:
             gas_used_raw = receipt.get("gasUsed")
             effective_price_raw = receipt.get("effectiveGasPrice")
             if gas_used_raw is not None and effective_price_raw is not None and req is not None:
-                gas_used = int(gas_used_raw, 16) if isinstance(gas_used_raw, str) else int(gas_used_raw)
-                eff_price = int(effective_price_raw, 16) if isinstance(effective_price_raw, str) else int(effective_price_raw)
+                gas_used = (
+                    int(gas_used_raw, 16) if isinstance(gas_used_raw, str) else int(gas_used_raw)
+                )
+                eff_price = (
+                    int(effective_price_raw, 16)
+                    if isinstance(effective_price_raw, str)
+                    else int(effective_price_raw)
+                )
                 fee_wei = gas_used * eff_price
                 if fee_wei > 0:
                     fee_native = Decimal(str(fee_wei)) / Decimal("1000000000000000000")
@@ -807,7 +813,9 @@ class EvmAdapter:
                         position_key=req.position_key,
                         native_amount=fee_native,
                         usd_charge=fee_usd,
-                        conversion_evidence={"eth_price_used": float(req.approved_quote.reference_price)},
+                        conversion_evidence={
+                            "eth_price_used": float(req.approved_quote.reference_price)
+                        },
                         tx_identity=confirmed_hash,
                         confirmed_ts=int(time.time()),
                         cost_kind=CostKind.GAS,

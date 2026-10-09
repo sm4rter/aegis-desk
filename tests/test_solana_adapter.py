@@ -1,3 +1,5 @@
+import pytest
+
 """Tests for M9 Solana live adapter against fakes (SPEC §8.4).
 
 Markers:
@@ -12,7 +14,6 @@ import base64
 from decimal import Decimal
 from unittest.mock import AsyncMock
 
-import pytest
 from solders.hash import Hash
 from solders.instruction import AccountMeta, Instruction
 from solders.keypair import Keypair
@@ -41,6 +42,8 @@ from models.contracts import (
     Stage,
 )
 from models.interfaces import ExecutionAdapters, RouteProvider
+
+pytestmark = pytest.mark.execution_contract
 
 
 @pytest.fixture
@@ -601,6 +604,7 @@ async def test_solana_adapter_exit_public_fallback_rules_E_SOL_RETRIES(
     assert res_exit.status == ExecutionStatus.CONFIRMED
     assert len(fake_rpc.sent_transactions) == 1  # Used public broadcast on exit fallback!
 
+
 @pytest.mark.asyncio
 async def test_solana_reverted_tx_cost_extracted_E_ACCOUNTING(
     test_config: AppConfig,
@@ -632,6 +636,7 @@ async def test_solana_reverted_tx_cost_extracted_E_ACCOUNTING(
     assert res.cost is not None
     assert res.cost.native_amount == 5000
 
+
 @pytest.mark.asyncio
 async def test_solana_adapter_rejects_unknown_system_transfer_E_SOL_SIGN(
     test_config: AppConfig,
@@ -643,9 +648,7 @@ async def test_solana_adapter_rejects_unknown_system_transfer_E_SOL_SIGN(
     unknown_recipient = Pubkey.new_unique()
     ix_transfer = transfer(
         TransferParams(
-            from_pubkey=test_keypair.pubkey(),
-            to_pubkey=unknown_recipient,
-            lamports=1000000
+            from_pubkey=test_keypair.pubkey(), to_pubkey=unknown_recipient, lamports=1000000
         )
     )
     msg = MessageV0.try_compile(

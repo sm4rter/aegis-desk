@@ -5,7 +5,8 @@ import pytest
 
 from database.db import Database
 
-pytestmark = pytest.mark.asyncio
+pytestmark = [pytest.mark.asyncio, pytest.mark.recovery]
+
 
 
 async def test_database_init_creates_tables(tmp_path: Path) -> None:

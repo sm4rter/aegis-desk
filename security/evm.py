@@ -117,6 +117,13 @@ class EvmSecurityChecker:
         if not isinstance(resp, dict):
             return CheckResult(passed=False, reason=Reason.data_unavailable)
 
+        # Error payloads carry none of the simulation fields and must never read as clean.
+        if not any(
+            key in resp
+            for key in ("simulationSuccess", "honeypotResult", "simulationResult", "contractCode")
+        ):
+            return CheckResult(passed=False, reason=Reason.data_unavailable, transient=True)
+
         # Simulation success check
         if resp.get("simulationSuccess") is False:
             return CheckResult(passed=False, reason=Reason.honeypot)

@@ -41,12 +41,14 @@ class DefaultBreaker:
 
     async def entry_allowed(self) -> "CheckResult":
         from models.contracts import CheckResult, OperationalReason
+
         if self.halted:
             return CheckResult(passed=False, reason=OperationalReason.preflight_failed)
         return CheckResult(passed=True)
 
     async def evaluate(self, mark: "BankrollMark") -> "CheckResult":
         from models.contracts import CheckResult
+
         return CheckResult(passed=True)
 
     def record_trade(self, pnl: float) -> None:

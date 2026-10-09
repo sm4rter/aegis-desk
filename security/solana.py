@@ -7,6 +7,7 @@ from solders.pubkey import Pubkey
 
 from config import AppConfig
 from models.contracts import CheckResult, Reason
+from utils.http import PermanentError, TransientError
 
 SPL_TOKEN_PROGRAM_ID = Pubkey.from_string("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA")
 TOKEN_2022_PROGRAM_ID = Pubkey.from_string("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb")
@@ -122,10 +123,11 @@ def decode_mint_account(
 
 def decode_token_2022_extensions(ext_data: bytes, config: AppConfig) -> CheckResult:
     """Decode and validate Token-2022 extensions per [[S2-TOKEN2022]]."""
-    # If account was padded to 165 bytes (standard token account size) before TLV:
+    # Token-2022 mints pad the base layout to 165 bytes, then an account-type byte (1 = mint),
+    # then TLV entries. Unpadded data is read from the start.
     offset = 0
-    if len(ext_data) >= 83 and ext_data[:83] == bytes(83):
-        offset = 83
+    if len(ext_data) >= 84 and ext_data[:83] == bytes(83) and ext_data[83] == 1:
+        offset = 84
 
     while offset + 4 <= len(ext_data):
         ext_type, ext_len = struct.unpack_from("<H H", ext_data, offset)
@@ -220,8 +222,10 @@ class SolanaSecurityChecker:
 
     async def check_mint(self, mint_pubkey: str) -> CheckResult:
         """Fetch and decode mint account on-chain."""
-        # Query account data via injected RPC client
-        account_info = await self.rpc.get_account_info(mint_pubkey)
+        try:
+            account_info = await self.rpc.get_account_info(mint_pubkey)
+        except (TransientError, PermanentError, ValueError):
+            return CheckResult(passed=False, reason=Reason.data_unavailable, transient=True)
         if not account_info or "data" not in account_info:
             return CheckResult(passed=False, reason=Reason.data_unavailable, transient=True)
 

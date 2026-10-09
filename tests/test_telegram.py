@@ -2,6 +2,8 @@ import pytest
 
 from execution.telegram import TelegramAlerts
 
+pytestmark = pytest.mark.operational
+
 
 @pytest.mark.asyncio
 async def test_queue_saturation() -> None:

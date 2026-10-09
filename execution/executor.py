@@ -21,6 +21,11 @@ from models.interfaces import ExecutionAdapters, OrderJournal
 logger = logging.getLogger(__name__)
 
 
+def _live_submission_allowed(config: Any) -> bool:
+    """Only an explicit paper_trading=False mode may reach signing and submission adapters."""
+    return getattr(getattr(config, "mode", None), "paper_trading", True) is False
+
+
 class PaperExecutor:
     """[[E-PAPER]] Adapter for paper execution.
     Synthetic identities derived from intent id.
@@ -83,7 +88,7 @@ class PaperExecutor:
         cost = None
         if self.config.paper.simulate_network_costs:
             net_native = req.approved_quote.network_fee_native
-            native_rate = Decimal("150.0")  # nominal native-usd rate for paper
+            native_rate = Decimal(str(self.config.paper.simulated_native_usd))
             fees_usd = float(net_native * native_rate)
             if fees_usd > 0.0:
                 cost = ExecutionCost(
@@ -146,7 +151,7 @@ class Executor:
         self.config = config
 
     async def execute(self, request: ExecutionRequest) -> ExecutionResult:
-        if self.config.mode == "paper":
+        if not _live_submission_allowed(self.config):
             return ExecutionResult(
                 status=ExecutionStatus.FAILED_FINAL,
                 reason=OperationalReason.circuit_halt,

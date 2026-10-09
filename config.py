@@ -401,6 +401,11 @@ class PaperConfig(BaseModel):
     starting_bankroll_usd: float = Field(gt=0.0, default=1000.0)
     simulated_slippage_pct: float = Field(ge=0.0, default=1.0)
     simulate_network_costs: bool = True
+    simulated_native_usd: float = Field(gt=0.0, default=150.0)
+    simulated_spendable_native_raw: int = Field(ge=0, default=5_000_000_000)
+    simulated_spendable_raw_by_asset: dict[str, int] = Field(
+        default_factory=lambda: {"SOL": 5_000_000_000, "BASE": 1_000_000_000}
+    )
 
 
 class TelegramAlertsConfig(BaseModel):

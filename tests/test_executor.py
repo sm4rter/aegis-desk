@@ -19,6 +19,8 @@ from models.contracts import (
 from models.interfaces import ExecutionAdapters
 from models.interfaces import Executor as ExecutorProtocol
 
+pytestmark = pytest.mark.execution_contract
+
 
 @pytest.fixture
 def test_app_config() -> AppConfig:
@@ -63,6 +65,12 @@ def dummy_request(dummy_quote: Quote) -> ExecutionRequest:
         expected_stage=Stage.ENTERING,
         expected_version=1,
     )
+
+
+def _live_mode(config: AppConfig) -> AppConfig:
+    """Facade ordering tests exercise the live submission path with mocked adapters."""
+    mode = config.mode.model_copy(update={"paper_trading": False})
+    return config.model_copy(update={"mode": mode})
 
 
 def test_paper_executor_conforms_to_protocol(test_app_config: AppConfig) -> None:
@@ -175,7 +183,9 @@ async def test_executor_facade_mandatory_ordering_I_OWNERSHIP(
     mock_journal.persist_signed_identity.side_effect = mock_persist
     mock_journal.mark_submitted.side_effect = mock_mark_submitted
 
-    executor = Executor(adapters=mock_adapters, journal=mock_journal, config=test_app_config)
+    executor = Executor(
+        adapters=mock_adapters, journal=mock_journal, config=_live_mode(test_app_config)
+    )
     result = await executor.execute(dummy_request)
 
     assert result.status == ExecutionStatus.CONFIRMED
@@ -208,7 +218,9 @@ async def test_executor_facade_persistence_failure_blocks_submission_I_OWNERSHIP
     )
     mock_journal.persist_signed_identity.side_effect = RuntimeError("Disk full / DB locked")
 
-    executor = Executor(adapters=mock_adapters, journal=mock_journal, config=test_app_config)
+    executor = Executor(
+        adapters=mock_adapters, journal=mock_journal, config=_live_mode(test_app_config)
+    )
     result = await executor.execute(dummy_request)
 
     assert result.status == ExecutionStatus.NOT_SUBMITTED

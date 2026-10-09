@@ -212,6 +212,9 @@ paper:
   starting_bankroll_usd: 1000
   simulated_slippage_pct: 1.0
   simulate_network_costs: true
+  simulated_native_usd: 150
+  simulated_spendable_native_raw: 5000000000
+  simulated_spendable_raw_by_asset: { SOL: 5000000000, BASE: 1000000000 }
 
 alerts:
   telegram:

@@ -15,7 +15,9 @@ from models.contracts import (
     ExecutionResult,
     ExecutionStatus,
     IntentRequest,
+    Network,
     OperationalReason,
+    PriceMark,
     Quote,
     QuoteResult,
     ReservationRequest,
@@ -31,9 +33,16 @@ from models.interfaces import (
     SocialProvider,
 )
 from models.schemas import NormalizedToken, RawPool
+from utils.address import normalize_address
 from utils.clock import Clock, SystemClock
 
 logger = logging.getLogger(__name__)
+
+
+def _budget_rank(token: NormalizedToken) -> tuple[float, float, str, str]:
+    """Descending volume/liquidity, then liquidity, then (network, address)."""
+    volume_ratio = token.volume_5m_usd / token.liquidity_usd if token.liquidity_usd > 0 else 0.0
+    return (-volume_ratio, -token.liquidity_usd, token.network.value, token.address)
 
 
 class Pipeline:
@@ -72,8 +81,8 @@ class Pipeline:
         self.discovery_source = discovery_source
 
     async def scan_once(self, pools: Sequence[RawPool] | None = None) -> ScanResult:
-        """[[S0-CADENCE]] [[S0-LOCK]] Scan once per cycle across discovery, filters,
-        security, social, judge and picker.
+        """[[S0-CADENCE]] [[S0-LOCK]] [[S0-BENCH]] [[S0-DEDUP]] [[S0-BUDGET]] Scan once across
+        discovery, filters, security, social, judge and picker.
         """
         now = self.clock.now()
 
@@ -85,7 +94,8 @@ class Pipeline:
         # Circuit breaker check
         if self.circuit_breaker is not None:
             if getattr(self.circuit_breaker, "is_halted", lambda: False)() or (
-                hasattr(self.circuit_breaker, "entry_allowed") and not (await self.circuit_breaker.entry_allowed()).passed
+                hasattr(self.circuit_breaker, "entry_allowed")
+                and not (await self.circuit_breaker.entry_allowed()).passed
             ):
                 logger.info("Circuit breaker blocks entry")
                 return ScanResult(
@@ -93,6 +103,20 @@ class Pipeline:
                     entered=False,
                     summary={"status": "circuit_halt", "reason": "circuit_halt"},
                 )
+
+        # Fail closed: without a judge or security checker no candidate can pass.
+        judge = self.judge
+        if judge is None:
+            logger.warning("No judge configured; entry scan refused.")
+            return ScanResult(selected=None, entered=False, summary={"status": "judge_unavailable"})
+        security_checker = self.security_checker
+        if security_checker is None:
+            logger.warning("No security checker configured; entry scan refused.")
+            return ScanResult(
+                selected=None,
+                entered=False,
+                summary={"status": "security_unavailable"},
+            )
 
         # 2. Ingest pools
         if pools is None and self.discovery_source is not None:
@@ -106,85 +130,76 @@ class Pipeline:
         if not pools:
             return ScanResult(selected=None, entered=False, summary={"status": "no_pools"})
 
-        # Group pools by network for bench checking
-        by_net: dict[str, list[RawPool]] = {}
-        for p in pools:
-            net_str = p.network.value if hasattr(p.network, "value") else str(p.network)
-            by_net.setdefault(net_str, []).append(p)
+        # Stage 1: normalize. Invalid identities are discarded, never repaired.
+        tokens_by_network: dict[Network, list[NormalizedToken]] = {}
+        for raw in pools:
+            try:
+                token = NormalizedToken.from_raw(raw, now)
+                address = normalize_address(token.network, token.address)
+                pool_address = normalize_address(token.network, token.pool_address)
+            except ValueError as exc:
+                logger.debug("Discarding pool during normalization: %s", exc)
+                continue
+            token = token.model_copy(update={"address": address, "pool_address": pool_address})
+            tokens_by_network.setdefault(token.network, []).append(token)
+
+        # Stage 0: one bench lookup per network, using token addresses, before enrichment
+        survivors: list[NormalizedToken] = []
+        for network, network_tokens in tokens_by_network.items():
+            benched = await self.book.benched_among(network, [t.address for t in network_tokens])
+            survivors.extend(t for t in network_tokens if t.address not in benched)
+
+        # Stage 2a: zero-cost arithmetic filters
+        survivors = [t for t in survivors if arithmetic_check(t, self.config.filters).passed]
+
+        # [[S0-DEDUP]] one observation per (network, token): greatest liquidity, then pool address
+        best: dict[tuple[Network, str], NormalizedToken] = {}
+        for token in survivors:
+            key = (token.network, token.address)
+            current = best.get(key)
+            if (
+                current is None
+                or token.liquidity_usd > current.liquidity_usd
+                or (
+                    token.liquidity_usd == current.liquidity_usd
+                    and token.pool_address < current.pool_address
+                )
+            ):
+                best[key] = token
+
+        # [[S0-BUDGET]] rank cheap survivors, then cap the expensive security and judge work
+        ranked = sorted(best.values(), key=_budget_rank)
+        ranked = ranked[: self.config.runtime.max_candidates_per_cycle]
 
         candidates: list[Candidate] = []
+        for token in ranked:
+            # Stage 2b: on-chain and provider security; the checker may enrich the token
+            sec_res = await security_checker.check(token)
+            if not sec_res.check.passed or sec_res.token is None:
+                continue
+            token = sec_res.token
 
-        for net_str, net_pools in by_net.items():
-            # Extract addresses
-            addresses: list[str] = []
-            for p in net_pools:
-                addr = p.raw_payload.get("pairAddress") or p.raw_payload.get("data", {}).get(
-                    "attributes", {}
-                ).get("address", "")
-                if addr:
-                    addresses.append(addr)
-
-            # Bench check
-            benched = await self.book.benched_among(net_pools[0].network, addresses)
-
-            for p in net_pools:
-                # Stage 1: Normalize
-                try:
-                    token = NormalizedToken.from_raw(p, now)
-                except Exception as e:
-                    logger.debug(f"Normalization failed for pool: {e}")
+            # Stage 3: social. An absent provider is unverified, not a failure.
+            social_res = None
+            if self.social_provider is not None:
+                social_res = await self.social_provider.inspect(token)
+                if not social_res.check.passed:
                     continue
 
-                if token.address in benched:
-                    continue
+            # Stage 4: judge
+            judge_res = await judge.evaluate(token, social_res)
+            if not judge_res.check.passed or judge_res.verdict is None:
+                continue
 
-                # Stage 2a: Arithmetic check
-                arith_res = arithmetic_check(token, self.config.filters)
-                if not arith_res.passed:
-                    continue
-
-                # Stage 2b: Security check
-                if self.security_checker is not None:
-                    sec_res = await self.security_checker.check(token)
-                    if not sec_res.check.passed:
-                        continue
-
-                # Stage 3: Social check
-                social_res = None
-                if self.social_provider is not None:
-                    social_res = await self.social_provider.inspect(token)
-                    if not social_res.check.passed:
-                        continue
-
-                # Stage 4: Judge
-                if self.judge is not None:
-                    judge_res = await self.judge.evaluate(token, social_res)
-                    if not judge_res.check.passed or judge_res.verdict is None:
-                        continue
-                    verdict = judge_res.verdict
-                else:
-                    # Default mock verdict if judge is not provided
-                    from models.contracts import JudgeVerdict, VolumeShape
-
-                    verdict = JudgeVerdict(
-                        token_address=token.address,
-                        concentration_exit_risk_prob=0.1,
-                        momentum_already_spent_prob=0.1,
-                        volume_shape=VolumeShape.crowd,
-                        volume_shape_prob=0.8,
-                        account_authenticity_score=5.0,
-                        composite_alpha_score=8.0,
-                        pass_verdict=True,
-                    )
-
-                # Stage 5: Scoring
-                cand = self.picker.score(
+            # Stage 5: scoring
+            candidates.append(
+                self.picker.score(
                     token=token,
                     social=social_res,
-                    verdict=verdict,
+                    verdict=judge_res.verdict,
                     evidence_ts=now,
                 )
-                candidates.append(cand)
+            )
 
         # Pick best
         winner = self.picker.pick(candidates)
@@ -205,6 +220,14 @@ class Pipeline:
         """
         now = self.clock.now()
 
+        # Live balances are not wired until Phase 3; only simulated paper balances are trusted.
+        if not self.config.mode.paper_trading:
+            return ExecutionResult(
+                status=ExecutionStatus.NOT_SUBMITTED,
+                reason=OperationalReason.untrusted_bankroll,
+                transient=False,
+            )
+
         # 1. Lock check
         if await self.book.has_active_position():
             return ExecutionResult(
@@ -215,7 +238,8 @@ class Pipeline:
 
         if self.circuit_breaker is not None:
             if getattr(self.circuit_breaker, "is_halted", lambda: False)() or (
-                hasattr(self.circuit_breaker, "entry_allowed") and not (await self.circuit_breaker.entry_allowed()).passed
+                hasattr(self.circuit_breaker, "entry_allowed")
+                and not (await self.circuit_breaker.entry_allowed()).passed
             ):
                 return ExecutionResult(
                     status=ExecutionStatus.NOT_SUBMITTED,
@@ -223,13 +247,12 @@ class Pipeline:
                     transient=False,
                 )
 
-        # 2. Obtain bankroll mark
-        # Fetch cash from system_state or default paper bankroll
+        # 2. Obtain bankroll mark from the simulated paper bankroll
         cash_usd = Decimal(str(self.config.paper.starting_bankroll_usd))
         bankroll = BankrollMark(
             equity_usd=cash_usd,
             cash_usd=cash_usd,
-            spendable_raw_by_asset={"SOL": 5000000000, "BASE": 1000000000},
+            spendable_raw_by_asset=dict(self.config.paper.simulated_spendable_raw_by_asset),
             native_reserve_usd=Decimal(str(self.config.risk.native_reserve_usd)),
             committed_costs_usd=Decimal("0.00"),
             ts=now,
@@ -237,23 +260,16 @@ class Pipeline:
             provenance="paper",
         )
 
-        # 3. Obtain price mark
+        # 3. Obtain price mark; entries cannot be priced without one
+        mark: PriceMark | None = None
         if self.price_feed is not None:
             m_res = await self.price_feed.mark(candidate.token)
             mark = m_res.mark
-        else:
-            mark = None
-
         if mark is None:
-            from models.contracts import PriceMark
-
-            mark = PriceMark(
-                price=Decimal(str(candidate.token.price_usd)),
-                liquidity_usd=Decimal(str(candidate.token.liquidity_usd)),
-                native_usd=Decimal("150.0"),
-                source_ts=now,
-                fetched_ts=now,
-                source="pipeline",
+            return ExecutionResult(
+                status=ExecutionStatus.NOT_SUBMITTED,
+                reason=OperationalReason.stale_price,
+                transient=True,
             )
 
         # 4. Propose notional
@@ -304,25 +320,11 @@ class Pipeline:
             eq, rq = None, None
 
         if eq is None or rq is None:
-            eq = Quote(
-                network=candidate.token.network,
-                address=candidate.token.address,
-                side="BUY",
-                input_raw=int(proposal.provisional_notional_usd * Decimal("1000000")),
-                output_raw=proposal.provisional_input_raw,
-                decimals=9,
-                min_output_raw=int(Decimal(proposal.provisional_input_raw) * Decimal("0.99")),
-                price_impact_pct=0.1,
-                source_price=mark.price or Decimal("1.0"),
-                reference_price=mark.price or Decimal("1.0"),
-                network_fee_native=Decimal("0.0001"),
-                embedded_fee_pct=0.25,
-                slippage_bps=net_slippage_bps,
-                source_ts=now,
-                expiry_ts=now + 30,
-                route_identity="paper_route",
+            return ExecutionResult(
+                status=ExecutionStatus.NOT_SUBMITTED,
+                reason=OperationalReason.route_unavailable,
+                transient=True,
             )
-            rq = eq.model_copy(update={"side": "SELL"})
 
         # 6. Sizing calculate
         from models.contracts import SizingRequest
@@ -331,14 +333,18 @@ class Pipeline:
             candidate=candidate,
             bankroll=bankroll,
             mark=mark,
-            token_decimals=9,
-            spendable_native_raw=5000000000,
+            token_decimals=eq.decimals,
+            spendable_native_raw=self.config.paper.simulated_spendable_native_raw,
             spendable_token_raw=0,
             entry_quote=eq,
             reverse_quote=rq,
         )
         sizing_res = self.sizer.calculate(sizing_req)
-        if not sizing_res.passed or sizing_res.final_notional_usd is None or sizing_res.input_raw is None:  # noqa: E501
+        if (
+            not sizing_res.passed
+            or sizing_res.final_notional_usd is None
+            or sizing_res.input_raw is None
+        ):  # noqa: E501
             return ExecutionResult(
                 status=ExecutionStatus.NOT_SUBMITTED,
                 reason=sizing_res.reason or OperationalReason.size_below_minimum,
@@ -365,7 +371,7 @@ class Pipeline:
             planned_raw_amount=sizing_res.input_raw,
             peak_price=mark.price or Decimal("1.0"),
             initial_stop_price=initial_stop,
-            is_paper=self.config.mode.value == "paper" if hasattr(self.config.mode, "value") else True,  # noqa: E501
+            is_paper=self.config.mode.paper_trading,
             position_key=pos_key,
             circuit_baseline_usd=bankroll.equity_usd,
         )

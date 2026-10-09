@@ -51,7 +51,12 @@ class DefaultSecurityChecker:
                     dex_id=token.dex_id,
                 )
             else:
-                evm_res = CheckResult(passed=True)
+                evm_res = CheckResult(
+                    passed=False,
+                    reason=Reason.data_unavailable,
+                    transient=True,
+                    metrics={"provider": "not_configured"},
+                )
 
             sources.extend(["evm_security", "goplus", "honeypot_is"])
             raw["evm_security"] = evm_res.metrics
@@ -74,7 +79,12 @@ class DefaultSecurityChecker:
             if self.solana_checker is not None:
                 sol_res = await self.solana_checker.check_mint(mint_pubkey=token.address)
             else:
-                sol_res = CheckResult(passed=True)
+                sol_res = CheckResult(
+                    passed=False,
+                    reason=Reason.data_unavailable,
+                    transient=True,
+                    metrics={"provider": "not_configured"},
+                )
 
             sources.extend(["solana_mint", "solana_rpc"])
             raw["solana_mint"] = sol_res.metrics
@@ -108,7 +118,12 @@ class DefaultSecurityChecker:
                 refresh=refresh,
             )
         else:
-            holders_res = CheckResult(passed=True)
+            holders_res = CheckResult(
+                passed=False,
+                reason=Reason.data_unavailable,
+                transient=True,
+                metrics={"provider": "not_configured"},
+            )
 
         sources.append("holders")
         raw["holders"] = holders_res.metrics

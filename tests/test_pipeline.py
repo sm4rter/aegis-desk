@@ -9,7 +9,9 @@ from models.contracts import (
     ExecutionResult,
     ExecutionStatus,
     JudgeVerdict,
+    MarketResult,
     Network,
+    OperationalReason,
     PriceMark,
     Quote,
     VolumeShape,
@@ -123,6 +125,7 @@ async def test_pipeline_scan_and_enter(dummy_candidate: Candidate) -> None:
     from unittest.mock import MagicMock
 
     from models.contracts import SizingProposal, SizingResult
+
     sizer = MagicMock()
     sizer.propose.return_value = SizingProposal(
         provisional_notional_usd=Decimal("30.0"),
@@ -167,6 +170,7 @@ async def test_pipeline_scan_and_enter(dummy_candidate: Candidate) -> None:
         sizer=sizer,
     )
     from unittest.mock import MagicMock
+
     pipe.clock = MagicMock()
     pipe.clock.now.return_value = 1000
 
@@ -175,3 +179,91 @@ async def test_pipeline_scan_and_enter(dummy_candidate: Candidate) -> None:
     book.try_reserve_position.assert_called_once()
     book.prepare_intent.assert_called_once()
     executor.execute.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_scan_refuses_to_run_without_judge() -> None:
+    book = AsyncMock()
+    book.has_active_position.return_value = False
+    discovery = AsyncMock(return_value=[])
+    pipe = Pipeline(config=load_config("config.yaml"), book=book, discovery_source=discovery)
+
+    res = await pipe.scan_once()
+
+    assert res.selected is None
+    assert res.summary == {"status": "judge_unavailable"}
+    discovery.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_enter_refuses_live_mode_until_real_balances_exist(
+    dummy_candidate: Candidate,
+) -> None:
+    config = load_config("config.yaml")
+    mode = config.mode.model_copy(update={"paper_trading": False})
+    book = AsyncMock()
+    executor = AsyncMock()
+    pipe = Pipeline(config=config.model_copy(update={"mode": mode}), book=book, executor=executor)
+
+    res = await pipe.enter(dummy_candidate)
+
+    assert res.status == ExecutionStatus.NOT_SUBMITTED
+    assert res.reason == OperationalReason.untrusted_bankroll
+    book.try_reserve_position.assert_not_called()
+    executor.execute.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_enter_refuses_without_real_price_mark(dummy_candidate: Candidate) -> None:
+    book = AsyncMock()
+    book.has_active_position.return_value = False
+    price_feed = AsyncMock()
+    price_feed.mark.return_value = MarketResult(transient=True)
+    route_provider = AsyncMock()
+    executor = AsyncMock()
+    pipe = Pipeline(
+        config=load_config("config.yaml"),
+        book=book,
+        price_feed=price_feed,
+        route_provider=route_provider,
+        executor=executor,
+    )
+
+    res = await pipe.enter(dummy_candidate)
+
+    assert res.status == ExecutionStatus.NOT_SUBMITTED
+    assert res.reason == OperationalReason.stale_price
+    route_provider.quote.assert_not_called()
+    book.try_reserve_position.assert_not_called()
+    executor.execute.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_enter_refuses_without_route_quotes(dummy_candidate: Candidate) -> None:
+    book = AsyncMock()
+    book.has_active_position.return_value = False
+    price_feed = AsyncMock()
+    price_feed.mark.return_value = MarketResult(
+        mark=PriceMark(
+            price=Decimal("10.0"),
+            liquidity_usd=Decimal("10000.0"),
+            native_usd=Decimal("150.0"),
+            source_ts=1000,
+            fetched_ts=1000,
+            source="test",
+        )
+    )
+    executor = AsyncMock()
+    pipe = Pipeline(
+        config=load_config("config.yaml"),
+        book=book,
+        price_feed=price_feed,
+        executor=executor,
+    )
+
+    res = await pipe.enter(dummy_candidate)
+
+    assert res.status == ExecutionStatus.NOT_SUBMITTED
+    assert res.reason == OperationalReason.route_unavailable
+    book.try_reserve_position.assert_not_called()
+    executor.execute.assert_not_called()

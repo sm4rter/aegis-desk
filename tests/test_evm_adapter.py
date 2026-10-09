@@ -1,3 +1,5 @@
+import pytest
+
 """Tests for M10 EVM live adapter against fakes (SPEC §8.5).
 
 Markers:
@@ -10,7 +12,6 @@ Markers:
 
 from decimal import Decimal
 
-import pytest
 from web3 import AsyncWeb3
 from web3.middleware import ExtraDataToPOAMiddleware
 
@@ -33,6 +34,8 @@ from models.contracts import (
     Stage,
 )
 from models.interfaces import ExecutionAdapters, RouteProvider
+
+pytestmark = pytest.mark.execution_contract
 
 
 @pytest.fixture
@@ -709,6 +712,7 @@ async def test_evm_replacement_receipt_on_either_hash_fulfills_intent_E_EVM_NONC
     assert res.fill is not None
     assert res.signature in (orig_signed.tx_hash, rep_signed.tx_hash)
 
+
 @pytest.mark.asyncio
 async def test_evm_unsigned_payload_rejects_addLiquidity_E_EVM_SIGN(
     test_config: AppConfig,
@@ -719,6 +723,7 @@ async def test_evm_unsigned_payload_rejects_addLiquidity_E_EVM_SIGN(
     # addLiquidity function selector is 0xe8e33700
     bad_payload = "0xe8e33700" + "0" * 64
     import base64
+
     b64_payload = base64.b64encode(bytes.fromhex(bad_payload[2:])).decode("utf-8")
 
     bad_quote = dummy_evm_buy_request.approved_quote.model_copy(

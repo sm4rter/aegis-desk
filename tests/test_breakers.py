@@ -1,4 +1,8 @@
+import pytest
+
 from execution.breakers import DefaultBreaker
+
+pytestmark = pytest.mark.operational
 
 
 def test_transient_failure() -> None:

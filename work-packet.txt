@@ -1,0 +1,25 @@
+You are the test-driven-development child worker for AEGIS M14.
+Your goal is to complete the alignment markers and the CLI/Gate scripts to make the codebase fully compliant with SPEC.md and ready for G0-G11 final gates.
+
+1. THE 46 MISSING ALIGNMENT MARKERS:
+The alignment review (check `reviews/alignment_review.json` under `findings`) identified 46 completely missing markers, such as F-JOURNAL, G-LIVE-SCOPE, R-HEARTBEAT, DB-WAL, F-TRANSIENT, CLI-EXIT, S1-FAULT-KIND, S0-SOURCES, DB-WRITER, S0-BENCH, S0-DEDUP, C-LIVE-OPTIN, CLI-SELFCHECK, DB-MIGRATE, T-SECURITY, T-TRACEABILITY, R-ORDER, O-REVIEW, R-TRAIL, C-CONFIG-EXT, T-NETWORK-GUARD, T-CONCURRENCY, S1-REQUIRED, B-NORMALIZE, T-FIXTURES, S0-FAILURES, B-UPSERT, CLI-RESET, F-HTTP, B-TIERS, R-PRICE, S0-BUDGET, F-RETRY, T-BOUNDARIES, R-CLOSE, DB-LEGACY-EXPOSURE, M-SCHEMA, R-BREAKEVEN, T-CRASH, T-RETRY, DB-IDEMPOTENT, I-CONTRACT, C-CONFIG-USAGE, I-FAILURE.
+For EACH of these 46 markers:
+- Ensure the logic actually exists in the code.
+- Write at least one Pytest test method that explicitly asserts the behavior AND has the exact marker string (e.g. `[[DB-WAL]]`) in its docstring or test name. Do not skip any.
+
+2. THE G0-G11 GATE SCRIPTS:
+The `scripts/` directory is missing genuine implementation for the following gate scripts (they are just stubs right now):
+- `scripts/check_repo.py` (G4 - repository/safety policy: no placeholders, leaked secrets, etc.)
+- `scripts/check_traceability.py` (G9 - requirements traceability: parses SPEC.md, `tests.xml`, and verifies every marker has collected passing behavioral evidence)
+- `scripts/check_config_usage.py` (G10 - config consumption: parses config.yaml and source code to ensure every leaf key is consumed)
+- `scripts/check_handoff.py` (G11 - independent audit/handoff)
+- `scripts/run_gates.py` (Run all G0-G11 gates sequentially, output JSON/Markdown report)
+IMPLEMENT these scripts with genuine fail-on-negative checks. Also write negative test fixtures in `tests/test_gates.py` to prove they fail correctly when violations exist.
+
+3. MAIN.PY CLI:
+Implement `main.py` as the primary entry point to handle `selfcheck --offline --json`, `run`, `reset` commands. It must implement queue overload, watchdog, halt, and selfcheck guards, adhering to `[[CLI-EXIT]]`, `[[CLI-SELFCHECK]]`, `[[CLI-RESET]]` markers.
+
+4. TESTS:
+Run `pytest tests/ -q` and ensure all tests pass. Ensure `ruff check .` and `mypy .` are clean.
+
+Work methodically. Do not write dummy tests; write real behavioral tests. Use the `test-driven-development` skill.
