@@ -162,11 +162,20 @@ class DefaultRiskEngine:
                 await self.book.cas_position(
                     position.position_key or "", position.stage, position.version, update
                 )
+                if stop_policy == "INITIAL" or trailing_stop < entry:
+                    exit_reason = ExitReason.stop_loss
+                elif stop_policy == "BREAKEVEN":
+                    exit_reason = ExitReason.breakeven_stop
+                elif stop_policy == "MOONBAG":
+                    exit_reason = ExitReason.moonbag_stop
+                else:
+                    exit_reason = ExitReason.trailing_stop
+
                 return RiskTickResult(
                     evaluated=True,
                     transient=False,
                     action_taken="stop",
-                    reason=ExitReason.trailing_stop,
+                    reason=exit_reason,
                 )
 
         # check TP2 [[R-TP2]]

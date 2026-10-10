@@ -100,6 +100,7 @@ class OperationalReason(str, Enum):
 
 
 class ExitReason(str, Enum):
+    stop_loss = "stop_loss"
     initial_stop = "initial_stop"
     breakeven_stop = "breakeven_stop"
     trailing_stop = "trailing_stop"

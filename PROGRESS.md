@@ -39,7 +39,7 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
   - [x] M7: Brain judge (`brain/judge.py`, `judge.py`, `tests/unit/test_m7_judge.py`).
   - [x] M8: Scoring & sizing (`scoring/picker.py`, `sizing.py`, `tests/unit/test_m8_scoring.py`).
   - [x] M9: Execution (`execution/broker.py`, `execution/paper.py`, `execution/jupiter.py`, `execution/jito.py`, `execution/evm_dex.py`, `tests/unit/test_m9_execution.py`).
-  - [ ] M10: Risk engine & breakers (`execution/risk_engine.py`, `breakers.py`)
+  - [x] M10: Risk engine & breakers (`execution/risk_engine.py`, `breakers.py`, `database/book.py`, `tests/unit/test_m10_risk.py`).
   - [ ] M11: Alerts (`alerts/telegram.py`)
   - [ ] M12: Supervisor & CLI (`main.py`)
   - [ ] M13: Hardening (`check_traceability.py`, pinned deps, clean lints)
@@ -47,10 +47,10 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
 - [ ] Phase 6 — handover
 
 ## Last gate result
-Milestone M9 passed: 368 pytest passing, 0 ruff errors, placeholder checks passed.
+Milestone M10 passed: 380 pytest passing, 0 ruff errors, placeholder checks passed.
 
 ## Next action
-Phase 4: Milestone M10 (`execution/risk_engine.py`, `breakers.py`, [RISK-01..12], [CB-01..07]).
+Phase 4: Milestone M11 (`alerts/telegram.py`, [TG-01..04]).
 
 
 

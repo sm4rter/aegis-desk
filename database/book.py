@@ -978,6 +978,23 @@ class Book:
                         """,
                         (now, now),
                     )
+                    # Check if consecutive losses hit threshold (3) -> halt 2 hours [CB-01]
+                    async with self.db.write_conn.execute(
+                        "SELECT value FROM system_state WHERE key = 'consecutive_losses'"
+                    ) as cur:
+                        row = await cur.fetchone()
+                        streak = int(row[0]) if row and str(row[0]).isdigit() else 1
+                        if streak >= 3:
+                            halt_until = now + 7200
+                            await self.db.write_conn.execute(
+                                """
+                                INSERT INTO system_state (key, value, updated_at)
+                                VALUES ('halt_until', ?, ?)
+                                ON CONFLICT(key) DO UPDATE SET
+                                value = excluded.value, updated_at = excluded.updated_at
+                                """,
+                                (str(halt_until), now),
+                            )
                 else:
                     await self.db.write_conn.execute(
                         """
@@ -1111,3 +1128,77 @@ class Book:
             except Exception:
                 await self.db.write_conn.execute("ROLLBACK")
                 raise
+
+    async def evaluate_drawdown_breaker(
+        self,
+        current_equity: float,
+        now: int | None = None,
+        drawdown_threshold_pct: float = 10.0,
+    ) -> bool:
+        """[CB-02] Check rolling 24h peak bankroll vs current equity.
+        Freeze desk if >= 10% drawdown.
+        """
+        if now is None:
+            now = int(time.time())
+        window_start = now - 86400
+        async with self.db.read_conn.execute(
+            "SELECT MAX(equity_usd) FROM equity_snapshots WHERE ts >= ?",
+            (window_start,),
+        ) as cur:
+            row = await cur.fetchone()
+            peak_equity = float(row[0]) if row and row[0] is not None else current_equity
+
+        if peak_equity > 0.0:
+            drawdown_pct = ((peak_equity - current_equity) / peak_equity) * 100.0
+            if drawdown_pct >= drawdown_threshold_pct:
+                async with self.db.write_lock:
+                    assert self.db.write_conn is not None
+                    await self.db.write_conn.execute("BEGIN IMMEDIATE")
+                    try:
+                        await self.db.write_conn.execute(
+                            """
+                            INSERT INTO system_state (key, value, updated_at)
+                            VALUES ('frozen_at', ?, ?)
+                            ON CONFLICT(key) DO UPDATE SET
+                            value = excluded.value, updated_at = excluded.updated_at
+                            """,
+                            (str(now), now),
+                        )
+                        await self.db.write_conn.execute(
+                            """
+                            INSERT INTO system_state (key, value, updated_at)
+                            VALUES ('freeze_reason', 'drawdown_exceeded', ?)
+                            ON CONFLICT(key) DO UPDATE SET
+                            value = excluded.value, updated_at = excluded.updated_at
+                            """,
+                            (now,),
+                        )
+                        await self.db.write_conn.execute("COMMIT")
+                        return True
+                    except Exception:
+                        await self.db.write_conn.execute("ROLLBACK")
+                        raise
+        return False
+
+    async def is_frozen(self) -> bool:
+        """Check if trading desk is persistently frozen [CB-02]."""
+        async with self.db.read_conn.execute(
+            "SELECT value FROM system_state WHERE key = 'frozen_at'"
+        ) as cur:
+            row = await cur.fetchone()
+            return bool(row and str(row[0]).isdigit() and int(row[0]) > 0)
+
+    async def reset_freeze(self) -> None:
+        """Reset persistent freeze state per CLI flag --reset-freeze [CB-02]."""
+        async with self.db.write_lock:
+            assert self.db.write_conn is not None
+            await self.db.write_conn.execute("BEGIN IMMEDIATE")
+            try:
+                await self.db.write_conn.execute(
+                    "DELETE FROM system_state WHERE key IN ('frozen_at', 'freeze_reason')"
+                )
+                await self.db.write_conn.execute("COMMIT")
+            except Exception:
+                await self.db.write_conn.execute("ROLLBACK")
+                raise
+
