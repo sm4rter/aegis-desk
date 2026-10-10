@@ -4,7 +4,7 @@ DEF-02,P1,execution/supervisor.py,21-34,Supervisor uses time.time() directly vio
 DEF-03,P1,judge.py,254-271,Type comparison overlap in volume shape evaluation causing mypy errors,M7,OPEN
 DEF-04,P1,security/holders.py,165,Function declared CheckResult returns Any causing mypy error,M5,CLOSED
 DEF-05,P1,ingestion/clients.py,44,"Function declared list[dict[str, Any]] returns Any causing mypy error",M3,CLOSED
-DEF-06,P1,social/cocoon.py,75,Function declared SocialResult returns Any causing mypy error,M6,OPEN
+DEF-06,P1,social/cocoon.py,75,Function declared SocialResult returns Any causing mypy error,M6,CLOSED
 DEF-07,P1,utils/http.py,23,Function declared float returns Any causing mypy error,M1,CLOSED
 DEF-08,P1,pipeline.py,421,Function declared ExecutionResult returns Any causing mypy error,M12,OPEN
 DEF-09,P2,simulate.py,18,Generic dict missing type arguments,M13,OPEN

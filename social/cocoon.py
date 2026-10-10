@@ -67,6 +67,8 @@ class Cocoon:
 
         # Call provider
         result = await self.provider.inspect(token)
+        if not isinstance(result, SocialResult):
+            raise TypeError(f"Provider returned {type(result)}, expected SocialResult")
 
         # Cache verified profile metadata for at most cache_seconds
         if result.verified and result.profile is not None and not result.transient:

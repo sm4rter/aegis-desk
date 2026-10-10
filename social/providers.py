@@ -49,6 +49,9 @@ class NullSocialProvider:
     Performs no network calls and returns unverified social state.
     """
 
+    def __init__(self, config: Any = None) -> None:
+        self.config = config
+
     async def inspect(self, token: Any) -> SocialResult:
         return SocialResult(
             check=CheckResult(passed=True),
@@ -111,9 +114,7 @@ class HttpJsonSocialProvider:
                     self.http_client, "request_json"
                 )
 
-            if not use_get and hasattr(self.http_client, "request_json"):
-                payload = await self.http_client.request_json("GET", url, headers=headers)
-            elif hasattr(self.http_client, "get"):
+            if use_get and hasattr(self.http_client, "get"):
                 resp = await self.http_client.get(url, headers=headers)
                 status = getattr(resp, "status", 200)
 
@@ -150,6 +151,25 @@ class HttpJsonSocialProvider:
                 payload = await self.http_client.request_json("GET", url, headers=headers)
             else:
                 payload = {}
+
+            if isinstance(payload, dict):
+                status_str = str(payload.get("status", "")).lower()
+                if (
+                    status_str in ("suspended", "fake_socials", "unrelated")
+                    or payload.get("is_suspended") is True
+                    or payload.get("suspended") is True
+                ):
+                    return SocialResult(
+                        check=CheckResult(
+                            passed=False,
+                            reason=Reason.fake_socials,
+                            transient=False,
+                            metrics={"status": status_str or "suspended"},
+                        ),
+                        profile=None,
+                        verified=False,
+                        transient=False,
+                    )
 
             parsed = HttpJsonSocialResponse.model_validate(payload)
         except Exception as exc:
