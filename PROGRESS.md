@@ -44,18 +44,19 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
   - [x] M12: Supervisor & CLI (`main.py`, `execution/supervisor.py`, `tests/unit/test_m12_orchestration.py`).
   - [x] M13: Hardening (`check_traceability.py`, pinned deps, clean lints, documentation, type cleanliness).
 - [x] Phase 5 — DB migration + parity (`scripts/migrate_db_v1_to_v2.py`, `tests/parity/test_parity.py`, `migration/05_PARITY_REPORT.md`, `migration/CUTOVER.md`, `migration/ROLLBACK.md`, `SECURITY_FINDINGS.md`).
-- [ ] Phase 6 — handover
+- [x] Phase 6 — handover (`v2.0.0-paper` tag created, all DoD criteria verified green).
 
 ## Last gate result
-Phase 5 passed: DB migration tested on synthetic and workspace DBs (preservation, idempotency, integrity check ok, rollback verified); parity suite passed (6 tests) with zero unexplained differences. Total tests: 413 passing, 0 ruff errors, 0 mypy strict errors in 72 files.
+Phase 6 Complete:
+- `scripts/verify_all.sh` exits 0 (413 tests passed, 93% coverage, zero ruff/mypy violations, zero placeholders, zero secrets).
+- `python migration/check_gap_matrix.py docs/BRIEF.md migration/gap_matrix.csv --final` exits 0.
+- `scripts/check_traceability.py` exits 0 (all 95/95 requirement IDs covered).
+- Operational commands validated: `main.py --paper --once`, `main.py --selftest`, `main.py --paper --max-cycles 5`.
+- Database migration & rollback verified; parity report with zero unexplained differences.
+- Tagged `v2.0.0-paper`.
 
 ## Next action
-Phase 6 — Definition of Done & Handover:
-1. Run full `./scripts/verify_all.sh` (placeholders, ruff, format, mypy strict, secrets, traceability, compileall, pytest with coverage).
-2. Run `python migration/check_gap_matrix.py docs/BRIEF.md migration/gap_matrix.csv --final`.
-3. Validate operational entry points: `python main.py --paper --once` and `python main.py --selftest`.
-4. Tag commit `v2.0.0-paper`.
-5. Render final handover report.
+Handover complete. Operator review per `migration/CUTOVER.md` and `docs/GO_LIVE_CHECKLIST.md`.
 
 
 

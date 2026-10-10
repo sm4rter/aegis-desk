@@ -8,14 +8,13 @@ Verifies Phase 5 requirements:
 - Refusal when active_position is open
 - Backup file creation and rollback restoration
 """
+
 from __future__ import annotations
 
 import sqlite3
 import subprocess
 import sys
 from pathlib import Path
-
-import pytest
 
 LEGACY_V1_SCHEMA = """
 PRAGMA user_version = 1;
@@ -94,7 +93,8 @@ def create_synthetic_v1_db(db_path: Path, populate_active: bool = False) -> None
         "INSERT INTO bench VALUES ('base', 'TokenB2', 'B2', 'fake_socials', 'medium', 1000, 1500)"
     )
     conn.execute(
-        "INSERT INTO bench VALUES ('solana', 'TokenC3', 'C3', 'low_liquidity', 'floating', 1000, 1100)"
+        "INSERT INTO bench VALUES "
+        "('solana', 'TokenC3', 'C3', 'low_liquidity', 'floating', 1000, 1100)"
     )
 
     # Insert sample trade history
@@ -110,8 +110,12 @@ def create_synthetic_v1_db(db_path: Path, populate_active: bool = False) -> None
     )
 
     # Insert sample bankroll snapshot
-    conn.execute("INSERT INTO bankroll_snapshot (ts, bankroll_usd, is_paper) VALUES (1000, 1000.0, 1)")
-    conn.execute("INSERT INTO bankroll_snapshot (ts, bankroll_usd, is_paper) VALUES (1060, 1010.0, 1)")
+    conn.execute(
+        "INSERT INTO bankroll_snapshot (ts, bankroll_usd, is_paper) VALUES (1000, 1000.0, 1)"
+    )
+    conn.execute(
+        "INSERT INTO bankroll_snapshot (ts, bankroll_usd, is_paper) VALUES (1060, 1010.0, 1)"
+    )
 
     if populate_active:
         conn.execute(
