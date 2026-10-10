@@ -31,7 +31,7 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
     - `mypy`: 8 errors in 7 files
 - [ ] Phase 4 — implementation M1..M13
   - [x] M1: Foundations — config, schemas, retry, rate limit, clock (`utils/retry.py`, `utils/http.py`, `utils/clock.py`, `utils/ratelimit.py`, `models/schemas.py`, `config.py`, `tests/unit/test_m1_contracts.py`).
-  - [ ] M2: Database & book (`database/db.py`, `database/book.py`)
+  - [x] M2: Database & book (`database/db.py`, `database/book.py`, `tests/unit/test_m2_database.py`).
   - [ ] M3: Ingestion (`geckoterminal.py`, `dexscreener.py`)
   - [ ] M4: Arithmetic filters (`filters/arithmetic.py`)
   - [ ] M5: Chain security (`filters/chain_security.py`)
@@ -47,7 +47,7 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
 - [ ] Phase 6 — handover
 
 ## Last gate result
-Milestone M1 passed: 309 pytest passing, 0 ruff errors, placeholder checks passed.
+Milestone M2 passed: 315 pytest passing, 0 ruff errors, placeholder checks passed.
 
 ## Next action
-Phase 4: Milestone M2 (`database/db.py`, `database/book.py` schema alignment and atomic operations).
+Phase 4: Milestone M3 (`ingestion/geckoterminal.py`, `ingestion/dexscreener.py`, `ingestion/discovery.py`).

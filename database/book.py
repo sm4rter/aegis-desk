@@ -42,6 +42,93 @@ class Book:
             data["tp2_completed"] = bool(data.get("tp2_completed", 0))
             return Position(**data)
 
+    async def open_position(
+        self,
+        ticker: str,
+        token_address: str,
+        network: str,
+        entry_price: float,
+        size_usd: float,
+        tokens_held: float = 0.0,
+        trailing_stop_price: float = 0.0,
+        peak_price: float | None = None,
+        initial_size_usd: float | None = None,
+        realized_usd: float = 0.0,
+        stage: str = "RUNNING",
+        opened_at: int | None = None,
+        position_key: str | None = None,
+        is_paper: bool = True,
+        **kwargs: Any,
+    ) -> bool:
+        """[[DB-04]] Single-position lock: open_position() inserts id=1 inside BEGIN IMMEDIATE,
+        catches IntegrityError, and returns False instead of raising.
+        """
+        if opened_at is None:
+            opened_at = int(time.time())
+        if peak_price is None:
+            peak_price = entry_price
+        if initial_size_usd is None:
+            initial_size_usd = size_usd
+        if position_key is None:
+            position_key = kwargs.get("position_key") or f"pos_{int(time.time() * 1000)}"
+
+        async with self.db.write_lock:
+            assert self.db.write_conn is not None
+            try:
+                await self.db.write_conn.execute("BEGIN IMMEDIATE")
+
+                # Atomically recheck persisted halt / freeze state
+                async with self.db.write_conn.execute(
+                    "SELECT value FROM system_state WHERE key IN ('halt_until', 'frozen_at')"
+                ) as cursor:
+                    rows = await cursor.fetchall()
+                    for r in rows:
+                        val = int(r[0]) if str(r[0]).isdigit() else 0
+                        if val > opened_at:
+                            await self.db.write_conn.execute("ROLLBACK")
+                            return False
+
+                await self.db.write_conn.execute(
+                    """
+                    INSERT INTO active_position (
+                        id, ticker, token_address, network, opened_at, entry_price, peak_price,
+                        size_usd, tokens_held, trailing_stop_price, stage, initial_size_usd,
+                        realized_usd, position_key, updated_at, version, tokens_held_raw,
+                        initial_tokens_raw, token_decimals, is_paper
+                    ) VALUES (
+                        1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?
+                    )
+                    """,
+                    (
+                        ticker,
+                        token_address,
+                        network,
+                        opened_at,
+                        entry_price,
+                        peak_price,
+                        size_usd,
+                        tokens_held,
+                        trailing_stop_price,
+                        stage,
+                        initial_size_usd,
+                        realized_usd,
+                        position_key,
+                        opened_at,
+                        kwargs.get("tokens_held_raw", "0"),
+                        kwargs.get("initial_tokens_raw", "0"),
+                        kwargs.get("token_decimals", 9),
+                        1 if is_paper else 0,
+                    ),
+                )
+                await self.db.write_conn.execute("COMMIT")
+                return True
+            except aiosqlite.IntegrityError:
+                await self.db.write_conn.execute("ROLLBACK")
+                return False
+            except Exception:
+                await self.db.write_conn.execute("ROLLBACK")
+                raise
+
     async def try_reserve_position(
         self,
         request: ReservationRequest | str | None = None,
@@ -56,7 +143,7 @@ class Book:
         now: int | None = None,
         **kwargs: Any,
     ) -> bool:
-        """[[DB-LOCK]] [[E-RESERVE]] Single-position lock."""
+        """[[DB-LOCK]] [[E-RESERVE]] Single-position lock delegating to atomic entry."""
         if now is None:
             now = int(time.time())
 
@@ -68,7 +155,7 @@ class Book:
             e_price = float(request.peak_price)
             sz_usd = float(request.planned_notional_usd)
             ts_price = float(request.initial_stop_price)
-            paper_flag = 1 if request.is_paper else 0
+            is_paper = request.is_paper
             token_decimals = getattr(request.candidate.token, "decimals", 9)
             planned_raw = str(request.planned_raw_amount)
         else:
@@ -83,61 +170,29 @@ class Book:
                 if trailing_stop_price is not None
                 else kwargs.get("trailing_stop_price", 0.0)
             )
-            paper_flag = 1
+            is_paper = True
             token_decimals = 9
             planned_raw = "0"
 
-        async with self.db.write_lock:
-            assert self.db.write_conn is not None
-            try:
-                await self.db.write_conn.execute("BEGIN IMMEDIATE")
-
-                # Atomically recheck persisted halt / freeze state
-                async with self.db.write_conn.execute(
-                    "SELECT value FROM system_state WHERE key IN ('halt_until', 'frozen_at')"
-                ) as cursor:
-                    rows = await cursor.fetchall()
-                    for r in rows:
-                        val = int(r[0]) if str(r[0]).isdigit() else 0
-                        if val > now:
-                            await self.db.write_conn.execute("ROLLBACK")
-                            return False
-
-                await self.db.write_conn.execute(
-                    """
-                    INSERT INTO active_position (
-                        id, ticker, token_address, network, opened_at, entry_price, peak_price,
-                        size_usd, tokens_held, trailing_stop_price, stage, position_key, updated_at,
-                        version, tokens_held_raw, initial_tokens_raw, token_decimals, is_paper
-                    ) VALUES (
-                        1, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ENTERING', ?, ?, 1, '0', ?, ?, ?
-                    )
-                    """,
-                    (
-                        tick,
-                        tok_addr,
-                        net,
-                        now,
-                        e_price,
-                        e_price,
-                        sz_usd,
-                        0.0,
-                        ts_price,
-                        pos_key,
-                        now,
-                        planned_raw,
-                        token_decimals,
-                        paper_flag,
-                    ),
-                )
-                await self.db.write_conn.execute("COMMIT")
-                return True
-            except aiosqlite.IntegrityError:
-                await self.db.write_conn.execute("ROLLBACK")
-                return False
-            except Exception:
-                await self.db.write_conn.execute("ROLLBACK")
-                raise
+        return await self.open_position(
+            ticker=tick,
+            token_address=tok_addr,
+            network=net,
+            entry_price=e_price,
+            size_usd=sz_usd,
+            tokens_held=0.0,
+            trailing_stop_price=ts_price,
+            peak_price=e_price,
+            initial_size_usd=sz_usd,
+            realized_usd=0.0,
+            stage="ENTERING",
+            opened_at=now,
+            position_key=pos_key,
+            is_paper=is_paper,
+            token_decimals=token_decimals,
+            initial_tokens_raw=planned_raw,
+            tokens_held_raw="0",
+        )
 
     async def cas_stage(self, old_stage: str, new_stage: str) -> bool:
         """[[DB-CAS]] Compare and swap stage."""
@@ -491,9 +546,14 @@ class Book:
         network: Network | str,
         reason: Reason | str,
         category: BenchTier | str | None = None,
+        minutes_override: int | None = None,
         now: int | None = None,
     ) -> None:
-        """[[B-REASONS]] Derives tier from reason and upserts bench."""
+        """[[DB-05]] Derives tier from reason and upserts bench. Never shortens an existing bench.
+        Unknown reasons default to floating and log a warning.
+        """
+        import logging
+
         if now is None:
             now = int(time.time())
 
@@ -520,8 +580,6 @@ class Book:
             "fake_socials": ("medium", 360),
             "bot_farm": ("medium", 360),
             "wash_trading": ("medium", 360),
-            "sell_side_risk": ("medium", 360),
-            "unsupported_dex": ("medium", 360),
             "exit_profit": ("medium", 360),
             "shape_weak": ("floating", 25),
             "momentum_spent": ("floating", 25),
@@ -531,24 +589,32 @@ class Book:
             "low_volume": ("floating", 25),
             "mcap_out_of_bounds": ("floating", 25),
             "low_activity": ("floating", 25),
+            "sell_side_risk": ("floating", 25),
+            "unsupported_dex": ("floating", 25),
             "data_unavailable": ("floating", 25),
         }
 
-        if reason_str not in reasons_map:
-            raise ValueError(f"Unknown reason: {reason_str}")
-
-        expected_category, minutes = reasons_map[reason_str]
-        if cat_str is not None and cat_str != expected_category:
-            raise ValueError(
-                f"Category {cat_str} disagrees with reason {reason_str} "
-                f"(expected {expected_category})"
+        if reason_str in reasons_map:
+            expected_category, minutes = reasons_map[reason_str]
+        else:
+            logging.getLogger(__name__).warning(
+                "Unknown bench reason: %s, defaulting to floating", reason_str
             )
+            expected_category, minutes = ("floating", 25)
+
+        if cat_str is not None:
+            expected_category = cat_str
+
+        if minutes_override is not None:
+            minutes = minutes_override
 
         until_timestamp = now + minutes * 60
 
         # Normalize EVM address
-        if net_str.lower() in ("base", "bsc"):
-            address = address.lower()
+        if net_str.lower() in ("base", "bsc") or address.startswith("0x"):
+            norm_address = address.lower()
+        else:
+            norm_address = address
 
         async with self.db.write_lock:
             assert self.db.write_conn is not None
@@ -557,16 +623,26 @@ class Book:
                 await self.db.write_conn.execute(
                     """
                     INSERT INTO bench (
-                        network, token_address, ticker, reason,
+                        token_address, ticker, network, reason,
                         category, benched_at, until_timestamp
                     )
                     VALUES (?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(network, token_address) DO UPDATE SET
-                    until_timestamp = MAX(until_timestamp, excluded.until_timestamp),
+                    ON CONFLICT(token_address) DO UPDATE SET
+                    until_timestamp = MAX(bench.until_timestamp, excluded.until_timestamp),
                     reason = excluded.reason,
-                    category = excluded.category
+                    category = excluded.category,
+                    ticker = COALESCE(excluded.ticker, bench.ticker),
+                    network = COALESCE(excluded.network, bench.network)
                     """,
-                    (net_str, address, ticker, reason_str, expected_category, now, until_timestamp),
+                    (
+                        norm_address,
+                        ticker,
+                        net_str,
+                        reason_str,
+                        expected_category,
+                        now,
+                        until_timestamp,
+                    ),
                 )
                 await self.db.write_conn.execute("COMMIT")
             except Exception:
@@ -576,33 +652,92 @@ class Book:
     async def is_benched(
         self, address: str, network: str | None = None, now: int | None = None
     ) -> bool:
-        """[[B-KEY]] checks bench status."""
+        """[[DB-05]] True when until_timestamp > now."""
         if now is None:
             now = int(time.time())
 
         assert self.db.read_conn is not None
 
-        if network is None:
-            # Check all networks.
-            # EVM addresses are matched case-insensitively; Solana is case-sensitive.
-            # We check both original and lowercase.
-            async with self.db.read_conn.execute(
-                "SELECT 1 FROM bench WHERE (token_address = ? OR token_address = ?) "
-                "AND until_timestamp > ? LIMIT 1",
-                (address, address.lower(), now),
-            ) as cursor:
+        # Check token_address matching original or lower-cased
+        async with self.db.read_conn.execute(
+            "SELECT 1 FROM bench WHERE (token_address = ? OR token_address = ?) "
+            "AND until_timestamp > ? LIMIT 1",
+            (address, address.lower(), now),
+        ) as cursor:
+            row = await cursor.fetchone()
+            return row is not None
+
+    async def purge_expired_bench(self, now: int | None = None) -> int:
+        """[[DB-05]] Purge expired bench entries."""
+        if now is None:
+            now = int(time.time())
+
+        async with self.db.write_lock:
+            assert self.db.write_conn is not None
+            await self.db.write_conn.execute("BEGIN IMMEDIATE")
+            try:
+                cursor = await self.db.write_conn.execute(
+                    "DELETE FROM bench WHERE until_timestamp <= ?", (now,)
+                )
+                purged = cursor.rowcount
+                await self.db.write_conn.execute("COMMIT")
+                return purged
+            except Exception:
+                await self.db.write_conn.execute("ROLLBACK")
+                raise
+
+    async def partial_sell(
+        self,
+        tokens_sold: float,
+        realized_usd: float,
+        new_size_usd: float | None = None,
+        new_stage: str = "TP2_HIT",
+        now: int | None = None,
+    ) -> bool:
+        """[[DB-06]] Partial sell compound update is ONE transaction:
+        realized_usd, tokens_held, size_usd, stage.
+        """
+        if now is None:
+            now = int(time.time())
+
+        async with self.db.write_lock:
+            assert self.db.write_conn is not None
+            await self.db.write_conn.execute("BEGIN IMMEDIATE")
+            try:
+                cursor = await self.db.write_conn.execute(
+                    "SELECT size_usd, tokens_held, initial_size_usd "
+                    "FROM active_position WHERE id = 1"
+                )
                 row = await cursor.fetchone()
-                return row is not None
-        else:
-            if network.lower() in ("base", "bsc"):
-                address = address.lower()
-            async with self.db.read_conn.execute(
-                "SELECT 1 FROM bench WHERE network = ? AND token_address = ? "
-                "AND until_timestamp > ? LIMIT 1",
-                (network, address, now),
-            ) as cursor:
-                row = await cursor.fetchone()
-                return row is not None
+                if not row:
+                    await self.db.write_conn.execute("ROLLBACK")
+                    return False
+
+                current_size, current_tokens, _initial_size = row
+                remaining_tokens = max(0.0, float(current_tokens) - float(tokens_sold))
+                size = (
+                    new_size_usd
+                    if new_size_usd is not None
+                    else max(0.0, float(current_size) - float(realized_usd))
+                )
+
+                await self.db.write_conn.execute(
+                    """
+                    UPDATE active_position
+                    SET realized_usd = realized_usd + ?,
+                        tokens_held = ?,
+                        size_usd = ?,
+                        stage = ?,
+                        updated_at = ?
+                    WHERE id = 1
+                    """,
+                    (realized_usd, remaining_tokens, size, new_stage, now),
+                )
+                await self.db.write_conn.execute("COMMIT")
+                return True
+            except Exception:
+                await self.db.write_conn.execute("ROLLBACK")
+                raise
 
     async def benched_among(
         self, addresses: list[str], network: str, now: int | None = None
@@ -835,29 +970,43 @@ class Book:
                         (now, now),
                     )
 
-                # Insert bankroll snapshot
+                # Insert bankroll snapshot and equity snapshot
                 await self.db.write_conn.execute(
                     "INSERT INTO bankroll_snapshot (ts, bankroll_usd, is_paper) VALUES (?, ?, ?)",
                     (now, bankroll_usd, pos["is_paper"]),
                 )
+                await self.db.write_conn.execute(
+                    "INSERT OR REPLACE INTO equity_snapshots (ts, equity_usd) VALUES (?, ?)",
+                    (now, bankroll_usd),
+                )
 
                 # Apply the exit bench
+                if bench_reason is None:
+                    bench_reason = "exit_loss" if pnl_percent < 0 else "exit_profit"
+                if bench_category is None:
+                    bench_category = "permanent" if bench_reason == "exit_loss" else "medium"
+                if bench_until is None:
+                    bench_min = 100000 if bench_category == "permanent" else 360
+                    bench_until = now + bench_min * 60
+
                 await self.db.write_conn.execute(
                     """
                     INSERT INTO bench (
-                        network, token_address, ticker, reason,
+                        token_address, ticker, network, reason,
                         category, benched_at, until_timestamp
                     )
                     VALUES (?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(network, token_address) DO UPDATE SET
-                    until_timestamp = MAX(until_timestamp, excluded.until_timestamp),
+                    ON CONFLICT(token_address) DO UPDATE SET
+                    until_timestamp = MAX(bench.until_timestamp, excluded.until_timestamp),
                     reason = excluded.reason,
-                    category = excluded.category
+                    category = excluded.category,
+                    ticker = COALESCE(excluded.ticker, bench.ticker),
+                    network = COALESCE(excluded.network, bench.network)
                     """,
                     (
-                        pos["network"],
                         pos["token_address"],
                         pos["ticker"],
+                        pos["network"],
                         bench_reason,
                         bench_category,
                         now,
@@ -888,6 +1037,57 @@ class Book:
 
                 await self.db.write_conn.execute("COMMIT")
                 return trade
+            except Exception:
+                await self.db.write_conn.execute("ROLLBACK")
+                raise
+
+    async def record_equity_snapshot(self, equity_usd: float, ts: int | None = None) -> None:
+        """[[DB-02]] Record equity snapshot."""
+        if ts is None:
+            ts = int(time.time())
+        async with self.db.write_lock:
+            assert self.db.write_conn is not None
+            await self.db.write_conn.execute("BEGIN IMMEDIATE")
+            try:
+                await self.db.write_conn.execute(
+                    "INSERT OR REPLACE INTO equity_snapshots (ts, equity_usd) VALUES (?, ?)",
+                    (ts, equity_usd),
+                )
+                await self.db.write_conn.execute("COMMIT")
+            except Exception:
+                await self.db.write_conn.execute("ROLLBACK")
+                raise
+
+    async def record_order_intent(
+        self,
+        intent_id: str,
+        kind: str,
+        token_address: str,
+        status: str,
+        tx_ref: str | None = None,
+        detail: str | None = None,
+        created_at: int | None = None,
+    ) -> None:
+        """[[DB-02]] Record or update order intent."""
+        if created_at is None:
+            created_at = int(time.time())
+        async with self.db.write_lock:
+            assert self.db.write_conn is not None
+            await self.db.write_conn.execute("BEGIN IMMEDIATE")
+            try:
+                await self.db.write_conn.execute(
+                    """
+                    INSERT INTO order_intents (
+                        intent_id, kind, token_address, status, created_at, tx_ref, detail
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(intent_id) DO UPDATE SET
+                        status = excluded.status,
+                        tx_ref = COALESCE(excluded.tx_ref, order_intents.tx_ref),
+                        detail = COALESCE(excluded.detail, order_intents.detail)
+                    """,
+                    (intent_id, kind, token_address, status, created_at, tx_ref, detail),
+                )
+                await self.db.write_conn.execute("COMMIT")
             except Exception:
                 await self.db.write_conn.execute("ROLLBACK")
                 raise

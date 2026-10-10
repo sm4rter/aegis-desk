@@ -132,9 +132,6 @@ ALTER TABLE order_intent ADD COLUMN action TEXT;
 ALTER TABLE order_intent ADD COLUMN parent_intent_id INTEGER;
 ALTER TABLE order_intent ADD COLUMN expected_version INTEGER;
 
--- SQLite ALTER TABLE cannot modify check constraints easily, but we'll accept new actions
--- through logic or we recreate the table if necessary. For now, adding the columns.
-
 ALTER TABLE trade_history ADD COLUMN position_key TEXT;
 ALTER TABLE trade_history ADD COLUMN intent_id INTEGER;
 
@@ -167,6 +164,23 @@ CREATE TABLE IF NOT EXISTS execution_cost (
     conversion_evidence_json TEXT,
     tx_id TEXT,
     ts INTEGER NOT NULL
+);
+"""
+
+SCHEMA_V3 = """
+CREATE TABLE IF NOT EXISTS equity_snapshots (
+    ts INTEGER PRIMARY KEY,
+    equity_usd REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS order_intents (
+    intent_id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    token_address TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    tx_ref TEXT,
+    detail TEXT
 );
 """
 
@@ -219,8 +233,81 @@ class Database:
                 except Exception:
                     raise
 
-            if version > 2:
+            if version < 3:
+                try:
+                    if self.write_conn:
+                        # 1. Add additive columns to active_position if missing
+                        async with self.write_conn.execute(
+                            "PRAGMA table_info(active_position)"
+                        ) as cursor:
+                            cols = {row[1] for row in await cursor.fetchall()}
+                        if "initial_size_usd" not in cols:
+                            await self.write_conn.execute(
+                                "ALTER TABLE active_position ADD COLUMN "
+                                "initial_size_usd REAL NOT NULL DEFAULT 0.0"
+                            )
+                        if "realized_usd" not in cols:
+                            await self.write_conn.execute(
+                                "ALTER TABLE active_position ADD COLUMN "
+                                "realized_usd REAL NOT NULL DEFAULT 0.0"
+                            )
+                        # Backfill if active_position had rows
+                        await self.write_conn.execute(
+                            "UPDATE active_position SET initial_size_usd = size_usd "
+                            "WHERE initial_size_usd = 0.0 AND size_usd > 0.0"
+                        )
+
+                        # 2. Additive tables: equity_snapshots and order_intents
+                        await self.write_conn.executescript(SCHEMA_V3)
+                        # Backfill equity_snapshots from bankroll_snapshot if present
+                        await self.write_conn.execute(
+                            "INSERT OR IGNORE INTO equity_snapshots (ts, equity_usd) "
+                            "SELECT ts, bankroll_usd FROM bankroll_snapshot"
+                        )
+
+                        # 3. Check bench primary key: migrate to token_address PRIMARY KEY if needed
+                        async with self.write_conn.execute("PRAGMA table_info(bench)") as cursor:
+                            bench_cols = await cursor.fetchall()
+                            pk_cols = [r[1] for r in bench_cols if r[5] > 0]
+                        if pk_cols != ["token_address"]:
+                            await self.write_conn.executescript("""
+                                CREATE TABLE IF NOT EXISTS bench_v3 (
+                                    token_address TEXT PRIMARY KEY,
+                                    ticker TEXT,
+                                    network TEXT,
+                                    reason TEXT NOT NULL,
+                                    category TEXT,
+                                    benched_at INTEGER NOT NULL,
+                                    until_timestamp INTEGER NOT NULL
+                                );
+                                INSERT OR REPLACE INTO bench_v3 (
+                                    token_address, ticker, network, reason,
+                                    category, benched_at, until_timestamp
+                                )
+                                SELECT
+                                    token_address, ticker, network, reason,
+                                    category, benched_at, MAX(until_timestamp)
+                                FROM bench GROUP BY token_address;
+                                DROP TABLE bench;
+                                ALTER TABLE bench_v3 RENAME TO bench;
+                                CREATE INDEX IF NOT EXISTS idx_bench_lookup
+                                ON bench (token_address, until_timestamp);
+                            """)
+
+                        await self.write_conn.execute("PRAGMA user_version = 3")
+                    version = 3
+                except Exception:
+                    raise
+
+            if version > 3:
                 raise ValueError(f"Unknown newer database schema version: {version}")
+
+    async def integrity_check(self) -> bool:
+        """[[DB-01]] PRAGMA integrity_check must return ok."""
+        assert self.read_conn is not None
+        async with self.read_conn.execute("PRAGMA integrity_check") as cursor:
+            row = await cursor.fetchone()
+            return row is not None and row[0] == "ok"
 
     async def fetch_one(self, sql: str, params: Sequence[Any] = ()) -> aiosqlite.Row | None:
         assert self.read_conn is not None

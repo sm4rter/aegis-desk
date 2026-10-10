@@ -64,8 +64,6 @@ REASON_TIER: dict[Reason, BenchTier] = {
     Reason.fake_socials: BenchTier.medium,
     Reason.bot_farm: BenchTier.medium,
     Reason.wash_trading: BenchTier.medium,
-    Reason.sell_side_risk: BenchTier.medium,
-    Reason.unsupported_dex: BenchTier.medium,
     Reason.exit_profit: BenchTier.medium,
     Reason.shape_weak: BenchTier.floating,
     Reason.momentum_spent: BenchTier.floating,
@@ -75,6 +73,8 @@ REASON_TIER: dict[Reason, BenchTier] = {
     Reason.low_volume: BenchTier.floating,
     Reason.mcap_out_of_bounds: BenchTier.floating,
     Reason.low_activity: BenchTier.floating,
+    Reason.sell_side_risk: BenchTier.floating,
+    Reason.unsupported_dex: BenchTier.floating,
     Reason.data_unavailable: BenchTier.floating,
 }
 
