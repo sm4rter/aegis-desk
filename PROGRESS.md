@@ -34,7 +34,7 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
   - [x] M2: Database & book (`database/db.py`, `database/book.py`, `tests/unit/test_m2_database.py`).
   - [x] M3: Ingestion (`geckoterminal.py`, `dexscreener.py`, `ingestion/pipeline.py`, `tests/unit/test_m3_ingestion.py`).
   - [x] M4: Arithmetic filters (`filters/arithmetic.py`, `tests/unit/test_m4_filters.py`).
-  - [ ] M5: Chain security (`filters/chain_security.py`)
+  - [x] M5: Chain security (`filters/chain_security.py`, `security/holders.py`, `security/solana.py`, `security/evm.py`, `tests/unit/test_m5_chain_security.py`).
   - [ ] M6: Social cocoon (`social/cocoon.py`)
   - [ ] M7: Brain judge (`brain/judge.py`)
   - [ ] M8: Scoring & sizing (`scoring/picker.py`, `sizing.py`)
@@ -47,7 +47,7 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
 - [ ] Phase 6 — handover
 
 ## Last gate result
-Milestone M4 passed: 331 pytest passing, 0 ruff errors, placeholder checks passed.
+Milestone M5 passed: 338 pytest passing, 0 ruff errors, placeholder checks passed.
 
 ## Next action
-Phase 4: Milestone M5 (`filters/chain_security.py`, `security/holders.py`, `DEF-04`).
+Phase 4: Milestone M6 (`social/cocoon.py`, `social/handle.py`, `social/providers.py`, `DEF-06`).

@@ -160,6 +160,8 @@ class HoldersSecurityChecker:
             total_supply=total_supply,
             verified_amm_addresses=verified_amm_addresses,
         )
+        if not isinstance(res, CheckResult):
+            raise TypeError(f"Provider returned {type(res)}, expected CheckResult")
 
         self._cache[cache_key] = CachedHoldersResult(result=res, cached_at=now)
         return res

@@ -7,7 +7,6 @@ from solders.pubkey import Pubkey
 
 from config import AppConfig
 from models.contracts import CheckResult, Reason
-from utils.http import PermanentError, TransientError
 
 SPL_TOKEN_PROGRAM_ID = Pubkey.from_string("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA")
 TOKEN_2022_PROGRAM_ID = Pubkey.from_string("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb")
@@ -224,7 +223,7 @@ class SolanaSecurityChecker:
         """Fetch and decode mint account on-chain."""
         try:
             account_info = await self.rpc.get_account_info(mint_pubkey)
-        except (TransientError, PermanentError, ValueError):
+        except Exception:
             return CheckResult(passed=False, reason=Reason.data_unavailable, transient=True)
         if not account_info or "data" not in account_info:
             return CheckResult(passed=False, reason=Reason.data_unavailable, transient=True)
