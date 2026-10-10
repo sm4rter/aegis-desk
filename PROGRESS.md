@@ -33,7 +33,7 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
   - [x] M1: Foundations — config, schemas, retry, rate limit, clock (`utils/retry.py`, `utils/http.py`, `utils/clock.py`, `utils/ratelimit.py`, `models/schemas.py`, `config.py`, `tests/unit/test_m1_contracts.py`).
   - [x] M2: Database & book (`database/db.py`, `database/book.py`, `tests/unit/test_m2_database.py`).
   - [x] M3: Ingestion (`geckoterminal.py`, `dexscreener.py`, `ingestion/pipeline.py`, `tests/unit/test_m3_ingestion.py`).
-  - [ ] M4: Arithmetic filters (`filters/arithmetic.py`)
+  - [x] M4: Arithmetic filters (`filters/arithmetic.py`, `tests/unit/test_m4_filters.py`).
   - [ ] M5: Chain security (`filters/chain_security.py`)
   - [ ] M6: Social cocoon (`social/cocoon.py`)
   - [ ] M7: Brain judge (`brain/judge.py`)
@@ -47,7 +47,7 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
 - [ ] Phase 6 — handover
 
 ## Last gate result
-Milestone M3 passed: 322 pytest passing, 0 ruff errors, placeholder checks passed.
+Milestone M4 passed: 331 pytest passing, 0 ruff errors, placeholder checks passed.
 
 ## Next action
-Phase 4: Milestone M4 (`filters/arithmetic.py` - arithmetic filters & boundary tests).
+Phase 4: Milestone M5 (`filters/chain_security.py`, `security/holders.py`, `DEF-04`).
