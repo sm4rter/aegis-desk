@@ -1,0 +1,26 @@
+........................................................................ [ 24%]
+........................................................................ [ 48%]
+........................................................................ [ 72%]
+........................................................................ [ 96%]
+............                                                             [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.11/site-packages/web3/providers/legacy_websocket.py:24
+  /Users/johan/Documents/moneybot/aegis_desk/.venv/lib/python3.11/site-packages/web3/providers/legacy_websocket.py:24: DeprecationWarning: websockets.client.connect is deprecated
+    from websockets.client import (
+
+.venv/lib/python3.11/site-packages/websockets/legacy/__init__.py:6
+  /Users/johan/Documents/moneybot/aegis_desk/.venv/lib/python3.11/site-packages/websockets/legacy/__init__.py:6: DeprecationWarning: websockets.legacy is deprecated; see https://websockets.readthedocs.io/en/stable/howto/upgrade.html for upgrade instructions
+    warnings.warn(  # deprecated in 14.0 - 2024-11-09
+
+.venv/lib/python3.11/site-packages/web3/providers/persistent/websocket.py:18
+.venv/lib/python3.11/site-packages/web3/providers/persistent/websocket.py:18
+  /Users/johan/Documents/moneybot/aegis_desk/.venv/lib/python3.11/site-packages/web3/providers/persistent/websocket.py:18: DeprecationWarning: websockets.WebSocketClientProtocol is deprecated
+    from websockets import (
+
+.venv/lib/python3.11/site-packages/web3/providers/persistent/websocket.py:21
+  /Users/johan/Documents/moneybot/aegis_desk/.venv/lib/python3.11/site-packages/web3/providers/persistent/websocket.py:21: DeprecationWarning: websockets.client.connect is deprecated
+    from websockets.client import (
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+300 passed, 5 warnings in 5.86s
+exit=0

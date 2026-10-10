@@ -1,0 +1,20 @@
+usage: main.py [-h] [--selfcheck] [--reset] [--halt] [--offline] [--json]
+               [--watchdog-halt] [--once]
+               [{selfcheck,run,reset,dashboard}]
+
+AEGIS Trading Desk
+
+positional arguments:
+  {selfcheck,run,reset,dashboard}
+
+options:
+  -h, --help            show this help message and exit
+  --selfcheck
+  --reset
+  --halt
+  --offline
+  --json
+  --watchdog-halt
+  --once                run one scan cycle and exit (only with the run
+                        command)
+exit=0

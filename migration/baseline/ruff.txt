@@ -1,0 +1,278 @@
+warning: The top-level linter settings are deprecated in favour of their counterparts in the `lint` section. Please update the following options in `pyproject.toml`:
+  - 'ignore' -> 'lint.ignore'
+  - 'select' -> 'lint.select'
+E402 Module level import not at top of file
+  --> tests/test_evm_adapter.py:13:1
+   |
+11 | """
+12 |
+13 | from decimal import Decimal
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+14 |
+15 | from web3 import AsyncWeb3
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_evm_adapter.py:15:1
+   |
+13 | from decimal import Decimal
+14 |
+15 | from web3 import AsyncWeb3
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+16 | from web3.middleware import ExtraDataToPOAMiddleware
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_evm_adapter.py:16:1
+   |
+15 | from web3 import AsyncWeb3
+16 | from web3.middleware import ExtraDataToPOAMiddleware
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+17 |
+18 | from config import AppConfig, load_config
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_evm_adapter.py:18:1
+   |
+16 | from web3.middleware import ExtraDataToPOAMiddleware
+17 |
+18 | from config import AppConfig, load_config
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+19 | from execution.evm import (
+20 |     EvmAdapter,
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_evm_adapter.py:19:1
+   |
+18 |   from config import AppConfig, load_config
+19 | / from execution.evm import (
+20 | |     EvmAdapter,
+21 | |     EvmRouteProvider,
+22 | |     EvmVerificationResult,
+23 | |     FakeEvmRpcProvider,
+24 | | )
+   | |_^
+25 |   from models.contracts import (
+26 |       ExecutionRequest,
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_evm_adapter.py:25:1
+   |
+23 |       FakeEvmRpcProvider,
+24 |   )
+25 | / from models.contracts import (
+26 | |     ExecutionRequest,
+27 | |     ExecutionStatus,
+28 | |     Network,
+29 | |     OperationalReason,
+30 | |     Quote,
+31 | |     QuoteRequest,
+32 | |     QuoteResult,
+33 | |     SignedPayload,
+34 | |     Stage,
+35 | | )
+   | |_^
+36 |   from models.interfaces import ExecutionAdapters, RouteProvider
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_evm_adapter.py:36:1
+   |
+34 |     Stage,
+35 | )
+36 | from models.interfaces import ExecutionAdapters, RouteProvider
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+37 |
+38 | pytestmark = pytest.mark.execution_contract
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_solana_adapter.py:13:1
+   |
+11 | """
+12 |
+13 | import base64
+   | ^^^^^^^^^^^^^
+14 | from decimal import Decimal
+15 | from unittest.mock import AsyncMock
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_solana_adapter.py:14:1
+   |
+13 | import base64
+14 | from decimal import Decimal
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+15 | from unittest.mock import AsyncMock
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_solana_adapter.py:15:1
+   |
+13 | import base64
+14 | from decimal import Decimal
+15 | from unittest.mock import AsyncMock
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+16 |
+17 | from solders.hash import Hash
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_solana_adapter.py:17:1
+   |
+15 | from unittest.mock import AsyncMock
+16 |
+17 | from solders.hash import Hash
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+18 | from solders.instruction import AccountMeta, Instruction
+19 | from solders.keypair import Keypair
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_solana_adapter.py:18:1
+   |
+17 | from solders.hash import Hash
+18 | from solders.instruction import AccountMeta, Instruction
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+19 | from solders.keypair import Keypair
+20 | from solders.message import MessageV0
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_solana_adapter.py:19:1
+   |
+17 | from solders.hash import Hash
+18 | from solders.instruction import AccountMeta, Instruction
+19 | from solders.keypair import Keypair
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+20 | from solders.message import MessageV0
+21 | from solders.pubkey import Pubkey
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_solana_adapter.py:20:1
+   |
+18 | from solders.instruction import AccountMeta, Instruction
+19 | from solders.keypair import Keypair
+20 | from solders.message import MessageV0
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+21 | from solders.pubkey import Pubkey
+22 | from solders.system_program import TransferParams, transfer
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_solana_adapter.py:21:1
+   |
+19 | from solders.keypair import Keypair
+20 | from solders.message import MessageV0
+21 | from solders.pubkey import Pubkey
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+22 | from solders.system_program import TransferParams, transfer
+23 | from solders.transaction import VersionedTransaction
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_solana_adapter.py:22:1
+   |
+20 | from solders.message import MessageV0
+21 | from solders.pubkey import Pubkey
+22 | from solders.system_program import TransferParams, transfer
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+23 | from solders.transaction import VersionedTransaction
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_solana_adapter.py:23:1
+   |
+21 | from solders.pubkey import Pubkey
+22 | from solders.system_program import TransferParams, transfer
+23 | from solders.transaction import VersionedTransaction
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+24 |
+25 | from config import AppConfig, load_config
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_solana_adapter.py:25:1
+   |
+23 | from solders.transaction import VersionedTransaction
+24 |
+25 | from config import AppConfig, load_config
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+26 | from execution.solana import (
+27 |     JITO_TIP_ACCOUNTS,
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_solana_adapter.py:26:1
+   |
+25 |   from config import AppConfig, load_config
+26 | / from execution.solana import (
+27 | |     JITO_TIP_ACCOUNTS,
+28 | |     FakeRpcClient,
+29 | |     SolanaAdapter,
+30 | |     SolanaRouteProvider,
+31 | | )
+   | |_^
+32 |   from models.contracts import (
+33 |       ExecutionRequest,
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_solana_adapter.py:32:1
+   |
+30 |       SolanaRouteProvider,
+31 |   )
+32 | / from models.contracts import (
+33 | |     ExecutionRequest,
+34 | |     ExecutionResult,
+35 | |     ExecutionStatus,
+36 | |     Network,
+37 | |     OperationalReason,
+38 | |     Quote,
+39 | |     QuoteRequest,
+40 | |     QuoteResult,
+41 | |     SignedPayload,
+42 | |     Stage,
+43 | | )
+   | |_^
+44 |   from models.interfaces import ExecutionAdapters, RouteProvider
+   |
+help: Move module level imports to top of file
+
+E402 Module level import not at top of file
+  --> tests/test_solana_adapter.py:44:1
+   |
+42 |     Stage,
+43 | )
+44 | from models.interfaces import ExecutionAdapters, RouteProvider
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+45 |
+46 | pytestmark = pytest.mark.execution_contract
+   |
+help: Move module level imports to top of file
+
+Found 21 errors.
+exit=1

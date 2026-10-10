@@ -1,0 +1,11 @@
+security/holders.py:165: error: Returning Any from function declared to return "CheckResult"  [no-any-return]
+ingestion/clients.py:44: error: Returning Any from function declared to return "list[dict[str, Any]]"  [no-any-return]
+social/cocoon.py:75: error: Returning Any from function declared to return "SocialResult"  [no-any-return]
+utils/http.py:23: error: Returning Any from function declared to return "float"  [no-any-return]
+judge.py:254: error: Non-overlapping equality check (left operand type: "Literal[VolumeShape.crowd, VolumeShape.one_buyer, VolumeShape.fading]", right operand type: "Literal['wash']")  [comparison-overlap]
+judge.py:271: error: Non-overlapping equality check (left operand type: "Literal[VolumeShape.one_buyer, VolumeShape.fading]", right operand type: "Literal['crowd']")  [comparison-overlap]
+pipeline.py:421: error: Returning Any from function declared to return "ExecutionResult"  [no-any-return]
+simulate.py:18: error: Missing type arguments for generic type "dict"  [type-arg]
+pyproject.toml: note: unused section(s): module = ['aioresponses.*', 'solana.*']
+Found 8 errors in 7 files (checked 64 source files)
+exit=1
