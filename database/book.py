@@ -1203,4 +1203,3 @@ class Book:
             except Exception:
                 await self.db.write_conn.execute("ROLLBACK")
                 raise
-

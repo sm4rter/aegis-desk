@@ -4,6 +4,7 @@ in docs/WAIVERS.md.
 
 Generates docs/TRACEABILITY.md.
 """
+
 from __future__ import annotations
 
 import re
@@ -130,9 +131,7 @@ def main() -> int:
             print(f" ... and {len(missing) - 20} more.")
         return 1
 
-    print(
-        f"Traceability check PASSED: All {len(brief_ids)} requirements covered or waived."
-    )
+    print(f"Traceability check PASSED: All {len(brief_ids)} requirements covered or waived.")
     return 0
 
 

@@ -182,9 +182,7 @@ async def test_tg_04_missing_credentials_graceful_disable() -> None:
 
 
 @pytest.mark.asyncio
-async def test_tg_selftest_verify_credentials(
-    getme_fixture: dict[str, object]
-) -> None:
+async def test_tg_selftest_verify_credentials(getme_fixture: dict[str, object]) -> None:
     """[TG-04] verify_credentials against getMe endpoint for --selftest."""
     mock_http = MagicMock()
     mock_http.request_json = AsyncMock(return_value=getme_fixture)

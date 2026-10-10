@@ -55,9 +55,7 @@ async def test_db_02_schema_tables_and_columns(tmp_path: Path) -> None:
     assert db.read_conn is not None
 
     # Verify table existence
-    async with db.read_conn.execute(
-        "SELECT name FROM sqlite_master WHERE type='table'"
-    ) as cur:
+    async with db.read_conn.execute("SELECT name FROM sqlite_master WHERE type='table'") as cur:
         tables = {row[0] for row in await cur.fetchall()}
 
     required_tables = {
@@ -102,9 +100,7 @@ async def test_db_02_schema_tables_and_columns(tmp_path: Path) -> None:
 
     # Verify equity_snapshots recording
     await book.record_equity_snapshot(equity_usd=1250.50, ts=1700000100)
-    async with db.read_conn.execute(
-        "SELECT * FROM equity_snapshots WHERE ts = 1700000100"
-    ) as cur:
+    async with db.read_conn.execute("SELECT * FROM equity_snapshots WHERE ts = 1700000100") as cur:
         row = await cur.fetchone()
         assert row is not None
         assert float(row["equity_usd"]) == 1250.50
@@ -329,9 +325,7 @@ async def test_db_06_compound_state_atomic_transactions(tmp_path: Path) -> None:
         # Verify rollback on unhandled query failure inside transaction
         try:
             await db.write_conn.execute("BEGIN IMMEDIATE")
-            await db.write_conn.execute(
-                "UPDATE active_position SET tokens_held = 999 WHERE id = 1"
-            )
+            await db.write_conn.execute("UPDATE active_position SET tokens_held = 999 WHERE id = 1")
             # Intentionally induce error
             await db.write_conn.execute("INSERT INTO non_existent_table VALUES (1)")
             await db.write_conn.execute("COMMIT")

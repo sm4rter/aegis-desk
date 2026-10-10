@@ -545,9 +545,7 @@ def reset() -> bool:
     config_path = Path("config.yaml")
     try:
         config = load_config(config_path, env={"PAPER_TRADING": "true"})
-        return asyncio.run(
-            run_reset_freeze(config, confirmation_phrase="I_CONFIRM_RESET_FREEZE")
-        )
+        return asyncio.run(run_reset_freeze(config, confirmation_phrase="I_CONFIRM_RESET_FREEZE"))
     except Exception as exc:
         print(f"Reset error: {exc}", file=sys.stderr)
         return False
@@ -584,9 +582,7 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     # 3. Selftest [GEN-06]
     if args.command in ("selftest", "selfcheck") or args.selftest or args.selfcheck:
-        passed = asyncio.run(
-            run_selftest(config, offline=args.offline, json_output=args.json)
-        )
+        passed = asyncio.run(run_selftest(config, offline=args.offline, json_output=args.json))
         sys.exit(0 if passed else 1)
 
     # 4. Reset Commands [CB-02] & legacy [[CLI-RESET]]
@@ -601,9 +597,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         sys.exit(0 if ok else 1)
 
     if args.reset_freeze:
-        ok = asyncio.run(
-            run_reset_freeze(config, confirmation_phrase=args.confirm_phrase)
-        )
+        ok = asyncio.run(run_reset_freeze(config, confirmation_phrase=args.confirm_phrase))
         sys.exit(0 if ok else 1)
 
     # 5. Run Command (legacy delegation to paper_scanner)

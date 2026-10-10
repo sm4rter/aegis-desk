@@ -75,7 +75,8 @@ class JitoClient:
                 url=self.bundles_url,
                 json=payload,
             )
-            return resp.get("result")
+            res = resp.get("result") if isinstance(resp, dict) else None
+            return str(res) if res is not None else None
         except Exception as e:
             logger.warning("Jito sendBundle failed via %s: %s", self.bundles_url, e)
             raise

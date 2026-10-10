@@ -1,6 +1,7 @@
 from collections.abc import Sequence
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
+# pyrefly: ignore [missing-import]
 from models.contracts import Network
 
 
@@ -47,7 +48,7 @@ class GeckoTerminalClient:
         pools = payload["data"]
         if any(not isinstance(pool, dict) for pool in pools):
             raise MarketDataResponseError("GeckoTerminal new-pools data contains a non-object item")
-        return pools
+        return cast(list[dict[str, Any]], pools)
 
 
 class DexScreenerClient:

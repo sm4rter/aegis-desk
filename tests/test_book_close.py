@@ -9,7 +9,6 @@ from database.db import Database
 pytestmark = pytest.mark.asyncio
 
 
-
 async def test_book_close_position_atomic(tmp_path: Path) -> None:
     db = Database(str(tmp_path / "test.db"))
     await db.init()

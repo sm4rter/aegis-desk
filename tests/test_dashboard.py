@@ -28,9 +28,7 @@ async def test_dashboard_serves_ui_and_runs_scan() -> None:
     config = config.model_copy(
         update={
             "runtime": config.runtime.model_copy(update={"networks": ["solana"]}),
-            "ingestion": config.ingestion.model_copy(
-                update={"new_pools_pages": {"solana": 1}}
-            ),
+            "ingestion": config.ingestion.model_copy(update={"new_pools_pages": {"solana": 1}}),
         }
     )
     source = EmptyPoolSource()

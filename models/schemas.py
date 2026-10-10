@@ -445,6 +445,7 @@ class SocialProfile(BaseModel):
 
 class JudgeCard(BaseModel):
     """The exact payload sent to the LLM built only from validated numbers per §5."""
+
     model_config = ConfigDict(extra="forbid")
 
     ticker: str

@@ -42,15 +42,15 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
   - [x] M10: Risk engine & breakers (`execution/risk_engine.py`, `breakers.py`, `database/book.py`, `tests/unit/test_m10_risk.py`).
   - [x] M11: Alerts (`alerts/telegram.py`, `execution/telegram.py`, `tests/unit/test_m11_alerts.py`).
   - [x] M12: Supervisor & CLI (`main.py`, `execution/supervisor.py`, `tests/unit/test_m12_orchestration.py`).
-  - [ ] M13: Hardening (`check_traceability.py`, pinned deps, clean lints)
+  - [x] M13: Hardening (`check_traceability.py`, pinned deps, clean lints, documentation, type cleanliness).
 - [ ] Phase 5 — DB migration + parity
 - [ ] Phase 6 — handover
 
 ## Last gate result
-Milestone M12 passed: 398 pytest passing, 0 ruff errors, placeholder checks passed (`./scripts/verify_all.sh --quick` exits 0).
+Milestone M13 passed: 404 pytest passing, 0 ruff errors/warnings, 0 mypy strict errors in 72 files, 95/95 traceability check passed, placeholder checks passed (`./scripts/verify_all.sh --quick` exits 0).
 
 ## Next action
-Phase 4: Milestone M13 (Hardening, traceability, mypy strictness across all remaining legacy files, pinned requirements.txt, [GEN-01, GEN-02, GEN-07, GEN-08, GEN-10, DEF-09, DEF-10, DEF-11, DEF-13]).
+Phase 5 — DB migration scripts & parity testing (`scripts/migrate_db_v1_to_v2.py`, `migration/05_PARITY_REPORT.md`, `migration/CUTOVER.md`, `migration/ROLLBACK.md`).
 
 
 

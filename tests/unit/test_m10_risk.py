@@ -271,9 +271,7 @@ async def test_scenario_d_tp2_half_sale_and_moonbag(
 
 
 @pytest.mark.asyncio
-async def test_scenario_e_time_stop(
-    v2_risk_config: RiskConfig, base_position: Position
-) -> None:
+async def test_scenario_e_time_stop(v2_risk_config: RiskConfig, base_position: Position) -> None:
     """[RISK-08] Scenario e: Flat between 0.97 and 1.03 for 46 min -> time_stop exit."""
     book = AsyncMock()
     feed = AsyncMock()

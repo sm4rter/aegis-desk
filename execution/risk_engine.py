@@ -1,7 +1,7 @@
 """Risk engine and monitoring loop per brief §8 [RISK-01..RISK-12]."""
 
 import logging
-from typing import Any
+from typing import Any, cast
 
 from execution.breakers import CircuitBreaker, DefaultBreaker
 from execution.risk import DefaultPriceFeed, DefaultRiskEngine
@@ -53,13 +53,15 @@ async def execute_exit_with_escalation(
             res = await executor.execute(request)
             if getattr(res, "status", None) == ExecutionStatus.CONFIRMED:
                 logger.info("Exit confirmed at %d bps", slippage_bps)
-                return res
+                return cast(ExecutionResult, res)
             last_result = res
         except Exception as exc:
             logger.warning("Exit attempt at %d bps failed: %s", slippage_bps, exc)
 
     logger.error("All exit ladder attempts exhausted for %s", getattr(request, "token_address", ""))
-    return last_result or ExecutionResult(
+    if last_result is not None:
+        return cast(ExecutionResult, last_result)
+    return ExecutionResult(
         status=ExecutionStatus.FAILED_FINAL,
         signature="",
         reason=None,

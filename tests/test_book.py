@@ -9,7 +9,6 @@ from database.db import Database
 pytestmark = [pytest.mark.asyncio, pytest.mark.recovery]
 
 
-
 async def test_book_try_reserve_position(tmp_path: Path) -> None:
     db = Database(str(tmp_path / "test.db"))
     await db.init()

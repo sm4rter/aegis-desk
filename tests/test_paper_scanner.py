@@ -25,8 +25,8 @@ def _pool_payload(
     liquidity_usd: int = 25_000,
     volume_24h_usd: int = 50_000,
 ) -> dict[str, Any]:
-    created_at = datetime.fromtimestamp(NOW - 3600, tz=timezone.utc).isoformat().replace(
-        "+00:00", "Z"
+    created_at = (
+        datetime.fromtimestamp(NOW - 3600, tz=timezone.utc).isoformat().replace("+00:00", "Z")
     )
     return {
         "id": f"solana_{pool_address}",
@@ -73,9 +73,7 @@ def _solana_config():
     return config.model_copy(
         update={
             "runtime": config.runtime.model_copy(update={"networks": ["solana"]}),
-            "ingestion": config.ingestion.model_copy(
-                update={"new_pools_pages": {"solana": 2}}
-            ),
+            "ingestion": config.ingestion.model_copy(update={"new_pools_pages": {"solana": 2}}),
         }
     )
 

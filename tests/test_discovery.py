@@ -126,9 +126,7 @@ class FakeDex:
             raise TransientError("dexscreener unavailable")
         return self.profiles
 
-    async def get_token_pairs(
-        self, chain_id: str, token_addresses: Any
-    ) -> list[dict[str, Any]]:
+    async def get_token_pairs(self, chain_id: str, token_addresses: Any) -> list[dict[str, Any]]:
         self.calls.append((chain_id, list(token_addresses)))
         pairs = self.pairs_by_chain.get(chain_id, [])
         return [p for p in pairs if p["baseToken"]["address"] in token_addresses]
@@ -203,9 +201,7 @@ async def test_discovery_drops_stale_undated_and_mismatched_pairs() -> None:
 async def test_discovery_batches_profile_lookups() -> None:
     profiles = [{"chainId": "solana", "tokenAddress": t} for t in (TOKEN_A, TOKEN_C, QUOTE)]
     dex = FakeDex(profiles=profiles, pairs_by_chain={})
-    discovery = MarketDiscovery(
-        _config(batch=2), FakeGecko({}), dex, FakeClock(initial_time=NOW)
-    )
+    discovery = MarketDiscovery(_config(batch=2), FakeGecko({}), dex, FakeClock(initial_time=NOW))
 
     await discovery.discover()
 

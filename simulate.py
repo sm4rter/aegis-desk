@@ -2,6 +2,7 @@ import json
 import logging
 import time
 from pathlib import Path
+from typing import Any
 from unittest.mock import AsyncMock
 
 from solders.keypair import Keypair
@@ -15,7 +16,7 @@ from models.contracts import Candidate, JudgeVerdict, Network, VolumeShape
 logging.basicConfig(level=logging.INFO)
 
 
-async def run_simulation(output_dir: Path, seed: int) -> dict:
+async def run_simulation(output_dir: Path, seed: int) -> dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     cfg = load_config("config.yaml")
@@ -33,7 +34,7 @@ async def run_simulation(output_dir: Path, seed: int) -> dict:
     from utils.clock import SystemClock
 
     executor = Executor(adapters=sol_adapter, journal=book, config=cfg)
-    _pipeline = Pipeline(config=cfg, book=book, executor=executor, clock=SystemClock())  # type: ignore[arg-type]
+    _pipeline = Pipeline(config=cfg, book=book, executor=executor, clock=SystemClock())
 
     candidate = Candidate(
         token=AsyncMock(),

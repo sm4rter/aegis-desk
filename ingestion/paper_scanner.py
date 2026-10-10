@@ -134,18 +134,20 @@ class PaperScanner:
                     market_filter_pass_count += 1
                     key = (network, address)
                     previous = best_by_token.get(key)
-                    if previous is None or token.liquidity_usd > previous.liquidity_usd or (
-                        token.liquidity_usd == previous.liquidity_usd
-                        and token.pool_address < previous.pool_address
+                    if (
+                        previous is None
+                        or token.liquidity_usd > previous.liquidity_usd
+                        or (
+                            token.liquidity_usd == previous.liquidity_usd
+                            and token.pool_address < previous.pool_address
+                        )
                     ):
                         best_by_token[key] = token
 
         candidates = sorted(
             best_by_token.values(),
             key=lambda token: (
-                -(token.volume_5m_usd / token.liquidity_usd)
-                if token.liquidity_usd > 0
-                else 0.0,
+                -(token.volume_5m_usd / token.liquidity_usd) if token.liquidity_usd > 0 else 0.0,
                 -token.liquidity_usd,
                 token.network.value,
                 token.address,
@@ -176,8 +178,7 @@ class PaperScanner:
                     raise
             else:
                 rejected = ", ".join(
-                    f"{reason}={count}"
-                    for reason, count in sorted(report.rejected_counts.items())
+                    f"{reason}={count}" for reason, count in sorted(report.rejected_counts.items())
                 )
                 logger.info(
                     "Paper scan complete: fetched=%d normalized=%d market_filter_pass=%d "

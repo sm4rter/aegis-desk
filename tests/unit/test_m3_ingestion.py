@@ -88,10 +88,7 @@ async def test_s0_02_dexscreener_concurrent_batch_hydration() -> None:
     # Mock token-profiles response
     http_client.request_json.side_effect = [
         # profiles call
-        [
-            {"chainId": "solana", "tokenAddress": f"token_{i}"}
-            for i in range(35)
-        ],
+        [{"chainId": "solana", "tokenAddress": f"token_{i}"} for i in range(35)],
         # first batch of 30
         [
             {
@@ -271,9 +268,7 @@ async def test_s0_08_provider_isolation_on_failure() -> None:
 
     # DexScreener succeeds
     mock_dex = AsyncMock()
-    mock_dex.get_latest_profiles.return_value = [
-        {"chainId": "solana", "tokenAddress": TOKEN_SOL}
-    ]
+    mock_dex.get_latest_profiles.return_value = [{"chainId": "solana", "tokenAddress": TOKEN_SOL}]
     mock_dex.get_token_pairs.return_value = [
         {
             "chainId": "solana",

@@ -8,7 +8,6 @@ from database.db import Database
 pytestmark = [pytest.mark.asyncio, pytest.mark.recovery]
 
 
-
 async def test_database_init_creates_tables(tmp_path: Path) -> None:
     db_path = tmp_path / "test.db"
     db = Database(str(db_path))

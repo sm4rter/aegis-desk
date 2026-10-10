@@ -108,9 +108,7 @@ class Judge:
         payload: dict[str, Any] = {
             "ticker": sanitized_ticker,
             "network": (
-                token.network.value
-                if hasattr(token.network, "value")
-                else str(token.network)
+                token.network.value if hasattr(token.network, "value") else str(token.network)
             ),
             "address": normalized_addr,
             "mcap": float(token.market_cap_usd),
@@ -428,4 +426,3 @@ class Judge:
             )
 
         return JudgeResult(check=CheckResult(passed=True), verdict=verdict, transient=False)
-

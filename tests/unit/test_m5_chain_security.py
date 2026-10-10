@@ -117,8 +117,7 @@ def test_s2_10_holder_concentration(config: AppConfig) -> None:
     # Create 20 holders each having 3% of supply (30,000)
     # top1 is 3% (<= 5%), top10 is 30% (<= 60%)
     clean_holders = [
-        HolderAccount(address=f"acc_{i}", owner=f"owner_{i}", amount=30_000)
-        for i in range(20)
+        HolderAccount(address=f"acc_{i}", owner=f"owner_{i}", amount=30_000) for i in range(20)
     ]
     # Add AMM vault with 400,000 (excluded from owner numerator)
     clean_holders.append(
@@ -140,10 +139,7 @@ def test_s2_10_holder_concentration(config: AppConfig) -> None:
     # Exceeding top 1 (e.g. 6% of circulating) -> top_wallet_rug
     bad_top1 = [
         HolderAccount(address="whale", owner="whale", amount=60_000),
-    ] + [
-        HolderAccount(address=f"acc_{i}", owner=f"owner_{i}", amount=10_000)
-        for i in range(20)
-    ]
+    ] + [HolderAccount(address=f"acc_{i}", owner=f"owner_{i}", amount=10_000) for i in range(20)]
     res_top1 = calculate_holder_concentration(
         total_supply=total_supply,
         accounts=bad_top1,

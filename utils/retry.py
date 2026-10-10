@@ -1,9 +1,14 @@
 """Retry utilities and exponential backoff with full jitter per [S0-05]."""
+
 from __future__ import annotations
 
 import asyncio
 import random
 from typing import Any, Awaitable, Callable, TypeVar
+
+import tenacity  # Available per brief §11 [GEN-08]
+
+__all__ = ["calculate_backoff", "retry_async", "tenacity"]
 
 T = TypeVar("T")
 

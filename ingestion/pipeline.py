@@ -37,12 +37,7 @@ def _extract_pool_info(pool: RawPool) -> tuple[str, str, float]:
         data = raw.get("data", {})
         attr = data.get("attributes", {})
         pool_addr = attr.get("address", "")
-        token_id = (
-            data.get("relationships", {})
-            .get("base_token", {})
-            .get("data", {})
-            .get("id", "")
-        )
+        token_id = data.get("relationships", {}).get("base_token", {}).get("data", {}).get("id", "")
         # token_id might look like "solana_7xKXtg..."
         if "_" in token_id:
             token_addr = token_id.split("_", 1)[1]

@@ -7,8 +7,8 @@ DEF-05,P1,ingestion/clients.py,44,"Function declared list[dict[str, Any]] return
 DEF-06,P1,social/cocoon.py,75,Function declared SocialResult returns Any causing mypy error,M6,CLOSED
 DEF-07,P1,utils/http.py,23,Function declared float returns Any causing mypy error,M1,CLOSED
 DEF-08,P1,pipeline.py,421,Function declared ExecutionResult returns Any causing mypy error,M12,CLOSED
-DEF-09,P2,simulate.py,18,Generic dict missing type arguments,M13,OPEN
-DEF-10,P2,tests/test_evm_adapter.py,13-36,Module level imports not at top of file (E402),M13,OPEN
-DEF-11,P2,tests/test_solana_adapter.py,13-44,Module level imports not at top of file (E402),M13,OPEN
+DEF-09,P2,simulate.py,18,Generic dict missing type arguments,M13,CLOSED
+DEF-10,P2,tests/test_evm_adapter.py,13-36,Module level imports not at top of file (E402),M13,CLOSED
+DEF-11,P2,tests/test_solana_adapter.py,13-44,Module level imports not at top of file (E402),M13,CLOSED
 DEF-12,P1,config.yaml,4,Live confirm string is I_ACCEPT_REAL_FUND_RISK instead of brief I_ACCEPT_REAL_FUNDS_RISK,M1,CLOSED
-DEF-13,P1,requirements.txt,9,tenacity declared as dependency but never imported,M13,OPEN
+DEF-13,P1,requirements.txt,9,tenacity declared as dependency but never imported,M13,CLOSED

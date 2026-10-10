@@ -127,7 +127,7 @@ class TelegramAlerter:
             f"• Liq: ${liquidity_usd:,.0f} | "
             f"Vol: ${volume_24h_usd:,.0f} | "
             f"MCap: ${market_cap_usd:,.0f}\n\n"
-            f"📊 <a href=\"{chart_url}\">DexScreener Chart</a>"
+            f'📊 <a href="{chart_url}">DexScreener Chart</a>'
         )
         return card
 
@@ -157,7 +157,7 @@ class TelegramAlerter:
             f"• Entry Price: <b>${entry_price:.6f}</b>\n"
             f"• Size: <b>${size_usd:.2f}</b> ({tokens_held:,.2f} tokens)\n"
             f"• Initial Stop: <b>${entry_price * 0.85:.6f}</b> (-15%)\n\n"
-            f"🔗 <a href=\"{tx_url}\">Explorer Tx</a> | 📊 <a href=\"{chart_url}\">Chart</a>"
+            f'🔗 <a href="{tx_url}">Explorer Tx</a> | 📊 <a href="{chart_url}">Chart</a>'
         )
         return card
 
@@ -184,7 +184,7 @@ class TelegramAlerter:
             f"Stage: <b>{stage}</b> ({policy})\n\n"
             f"• New Stop: <b>${new_stop_price:.6f}</b>\n"
             f"• Peak Price: <b>${peak_price:.6f}</b>\n\n"
-            f"📊 <a href=\"{chart_url}\">DexScreener Chart</a>"
+            f'📊 <a href="{chart_url}">DexScreener Chart</a>'
         )
         return card
 
@@ -224,7 +224,7 @@ class TelegramAlerter:
             f"• Duration: {dur_str}\n"
             f"• Net PnL: <b>{pnl_sign}${pnl_usd:.2f} ({pnl_sign}{pnl_percent:.2f}%)</b>\n"
             f"• Updated Bankroll: <b>${bankroll_usd:,.2f}</b>\n\n"
-            f"🔗 <a href=\"{tx_url}\">Explorer Tx</a> | 📊 <a href=\"{chart_url}\">Chart</a>"
+            f'🔗 <a href="{tx_url}">Explorer Tx</a> | 📊 <a href="{chart_url}">Chart</a>'
         )
         return card
 
@@ -238,10 +238,7 @@ class TelegramAlerter:
         e_event = html.escape(event_type)
         e_details = html.escape(details)
 
-        card = (
-            f"{prefix}🚨 <b>EMERGENCY ALERT: {e_event}</b>\n\n"
-            f"Details: {e_details}"
-        )
+        card = f"{prefix}🚨 <b>EMERGENCY ALERT: {e_event}</b>\n\nDetails: {e_details}"
         return card
 
     async def enqueue(self, message: str) -> bool:
@@ -354,9 +351,7 @@ class TelegramAlerter:
                     return
                 # Check for 429 retry_after
                 retry_after = (
-                    res.get("parameters", {}).get("retry_after")
-                    if isinstance(res, dict)
-                    else None
+                    res.get("parameters", {}).get("retry_after") if isinstance(res, dict) else None
                 )
                 if retry_after:
                     logger.warning("Telegram 429 rate limit: sleeping %s seconds", retry_after)
