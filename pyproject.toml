@@ -32,6 +32,7 @@ target-version = "py311"
 line-length = 100
 select = ["E", "F", "W", "I"]
 ignore = []
+extend-exclude = ["migration"]
 
 [tool.mypy]
 python_version = "3.11"

@@ -1,0 +1,8 @@
+feature,location,decision,reason
+dashboard.py,dashboard.py,flag,Terminal/web status dashboard; keep optional behind CLI flag
+simulate.py,simulate.py,keep,Deterministic offline simulation runner; valuable for pipeline testing
+pipeline.py,pipeline.py,modify,Monolithic pipeline; converge with main.py orchestrator
+position_event table,database/db.py:62-72,keep,Audit log table in database; harmless additive schema
+candidate_log table,database/db.py:103-113,keep,Audit log of evaluated candidates; helpful for debugging
+execution_fill table,database/db.py:144-158,keep,Fill accounting log; helpful for post-trade forensic checks
+execution_cost table,database/db.py:160-170,keep,Gas and fee accounting log; helpful for cost analysis

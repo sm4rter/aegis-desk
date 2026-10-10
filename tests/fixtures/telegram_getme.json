@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "result": {
+    "id": 1234567890,
+    "is_bot": true,
+    "first_name": "AegisDeskAlertBot",
+    "username": "aegis_desk_alert_bot",
+    "can_join_groups": false,
+    "can_read_all_group_messages": false,
+    "supports_inline_queries": false
+  }
+}

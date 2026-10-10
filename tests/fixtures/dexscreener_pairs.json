@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "pairs": [
+    {
+      "chainId": "solana",
+      "dexId": "raydium",
+      "url": "https://dexscreener.com/solana/4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+      "pairAddress": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+      "baseToken": {
+        "address": "So11111111111111111111111111111111111111112",
+        "name": "Aegis Token",
+        "symbol": "AEGIS"
+      },
+      "quoteToken": {
+        "address": "So11111111111111111111111111111111111111111",
+        "name": "Wrapped SOL",
+        "symbol": "SOL"
+      },
+      "priceNative": "0.0000286",
+      "priceUsd": "0.00425",
+      "txns": {
+        "m5": { "buys": 32, "sells": 14 },
+        "h1": { "buys": 180, "sells": 75 },
+        "h6": { "buys": 340, "sells": 150 },
+        "h24": { "buys": 520, "sells": 210 }
+      },
+      "volume": {
+        "h24": 345000.0,
+        "h6": 180000.0,
+        "h1": 89000.0,
+        "m5": 18500.0
+      },
+      "priceChange": {
+        "m5": 12.5,
+        "h1": 45.2,
+        "h6": 120.0,
+        "h24": 350.0
+      },
+      "liquidity": {
+        "usd": 48000.0,
+        "base": 5647058.0,
+        "quote": 161.6
+      },
+      "fdv": 4250000.0,
+      "marketCap": 4250000.0,
+      "pairCreatedAt": 1728540900000,
+      "info": {
+        "socials": [
+          { "type": "twitter", "url": "https://x.com/aegis_desk" }
+        ],
+        "websites": [
+          { "label": "Website", "url": "https://aegisdesk.xyz" }
+        ]
+      }
+    }
+  ]
+}

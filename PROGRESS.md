@@ -5,19 +5,36 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
 
 ## Phase checklist
 - [x] Phase 0 — preflight & snapshot
-  - baseline commit `a62d6c9` on `fix/m14-findings` (included previously uncommitted M14 work), tag `pre-v2-baseline`
-  - backup `../aegis_legacy_backup_20261009_231452.tar.gz` (no .env / *.db existed in project)
+  - baseline commit `a62d6c9` on `fix/m14-findings`, tag `pre-v2-baseline`
+  - backup `../aegis_legacy_backup_20261009_231452.tar.gz`
   - branch `v2-migration`; read-only worktree `../aegis_legacy` at `pre-v2-baseline`
   - legacy venv: existing `.venv` (Python 3.11.15)
-- [ ] Phase 1 — inventory (`migration/01_INVENTORY.md`)
-- [ ] Phase 2 — gap analysis (`gap_matrix.csv`, `defects.csv`, `legacy_extras.csv`, `02_GAP_ANALYSIS.md`)
-- [ ] Phase 3 — plan (`03_MIGRATION_PLAN.md`, `CONFIG_MAP.md`, `BEHAVIOR_CHANGES.md`), v2 tooling, API_NOTES
+- [x] Phase 1 — inventory (`migration/01_INVENTORY.md`)
+  - Full codebase analysis: 67 non-test Python files (10,500 LOC), 54 test files (10,074 LOC)
+  - Baseline test run: 300 passed, 5 warnings; mypy: 8 errors; ruff: 21 errors
+  - Dependencies, database schema, external URLs, and secrets audited
+- [x] Phase 2 — gap analysis (`gap_matrix.csv`, `defects.csv`, `legacy_extras.csv`, `02_GAP_ANALYSIS.md`)
+  - 95 requirement IDs: 76 MATCH, 10 PARTIAL, 9 DIVERGENT, 0 MISSING; 51 P0, 36 P1, 8 P2
+  - Defect review: 13 defects logged; Legacy extras: 7 features classified
+  - Gate: `python migration/check_gap_matrix.py docs/BRIEF.md migration/gap_matrix.csv` exits 0
+- [x] Phase 3 — plan (`03_MIGRATION_PLAN.md`, `CONFIG_MAP.md`, `BEHAVIOR_CHANGES.md`), v2 tooling, API_NOTES
+  - Module strategy: all modules refactored in place (all below 40% threshold)
+  - Database migration design specified with user_version=3, atomic transaction, rollback
+  - Config & behavior mappings detailed in `CONFIG_MAP.md` and `BEHAVIOR_CHANGES.md`
+  - v2 tooling installed: `verify_all.sh`, `check_placeholders.sh`, `check_secrets.sh`, `check_traceability.py`
+  - M0 API verification complete: `docs/API_NOTES.md` and 10 fixtures in `tests/fixtures/`
+  - Baseline tool runs recorded:
+    - `check_placeholders.sh`: 0 violations (PASSED)
+    - `check_secrets.sh`: 0 violations (PASSED)
+    - `check_traceability.py`: 95 requirements untagged in legacy tests
+    - `ruff check`: 23 errors in tests/code
+    - `mypy`: 8 errors in 7 files
 - [ ] Phase 4 — implementation M1..M13
 - [ ] Phase 5 — DB migration + parity
 - [ ] Phase 6 — handover
 
 ## Last gate result
-Phase 0 complete.
+Phase 3 complete. Tooling installed, API notes & fixtures captured, baseline recorded.
 
 ## Next action
-Phase 1: finish reading legacy modules, run baseline tests/ruff/mypy, write 01_INVENTORY.md.
+Phase 4: Milestone M1 (`config.py`, `models/schemas.py`, `utils/*`).

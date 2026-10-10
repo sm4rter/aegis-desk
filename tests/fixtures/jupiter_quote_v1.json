@@ -1,0 +1,28 @@
+{
+  "inputMint": "So11111111111111111111111111111111111111112",
+  "inAmount": "1000000000",
+  "outputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "outAmount": "148500000",
+  "otherAmountThreshold": "145530000",
+  "swapMode": "ExactIn",
+  "slippageBps": 200,
+  "platformFee": null,
+  "priceImpactPct": "0.15",
+  "routePlan": [
+    {
+      "swapInfo": {
+        "ammKey": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+        "label": "Raydium CPMM",
+        "inputMint": "So11111111111111111111111111111111111111112",
+        "outputMint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "inAmount": "1000000000",
+        "outAmount": "148500000",
+        "feeAmount": "2500000",
+        "feeMint": "So11111111111111111111111111111111111111112"
+      },
+      "percent": 100
+    }
+  ],
+  "contextSlot": 298450123,
+  "timeTaken": 0.012
+}

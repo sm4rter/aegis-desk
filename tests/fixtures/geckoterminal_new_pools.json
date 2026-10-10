@@ -1,0 +1,44 @@
+{
+  "data": [
+    {
+      "id": "solana_pool_1",
+      "type": "pool",
+      "attributes": {
+        "base_token_price_usd": "0.00425",
+        "quote_token_price_usd": "148.50",
+        "base_token_price_native_currency": "0.0000286",
+        "quote_token_price_native_currency": "1.0",
+        "address": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+        "name": "AEGIS / SOL",
+        "pool_created_at": "2026-10-10T06:15:00Z",
+        "fdv_usd": "4250000",
+        "market_cap_usd": "4250000",
+        "price_change_percentage": {
+          "m5": "12.5",
+          "h1": "45.2",
+          "h6": "120.0",
+          "h24": "350.0"
+        },
+        "transactions": {
+          "m5": { "buys": 32, "sells": 14, "buyers": 28, "sellers": 12 },
+          "h1": { "buys": 180, "sells": 75, "buyers": 140, "sellers": 60 },
+          "h24": { "buys": 520, "sells": 210, "buyers": 380, "sellers": 170 }
+        },
+        "volume_usd": {
+          "m5": "18500.0",
+          "h1": "89000.0",
+          "h24": "345000.0"
+        },
+        "reserve_in_usd": "48000.0"
+      },
+      "relationships": {
+        "base_token": {
+          "data": {
+            "id": "solana_So11111111111111111111111111111111111111112",
+            "type": "token"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+[
+  {
+    "url": "https://dexscreener.com/solana/4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+    "chainId": "solana",
+    "tokenAddress": "So11111111111111111111111111111111111111112",
+    "icon": "https://cdn.dexscreener.com/token/icon.png",
+    "header": "https://cdn.dexscreener.com/token/header.png",
+    "description": "Project Aegis Autonomous Microcap Desk",
+    "links": [
+      { "type": "twitter", "label": "Twitter", "url": "https://x.com/aegis_desk" },
+      { "type": "telegram", "label": "Telegram", "url": "https://t.me/aegis_desk" },
+      { "label": "Website", "url": "https://aegisdesk.xyz" }
+    ]
+  }
+]

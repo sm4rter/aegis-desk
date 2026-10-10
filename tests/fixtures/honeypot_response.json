@@ -1,0 +1,19 @@
+{
+  "token": {
+    "name": "Wrapped Ether",
+    "symbol": "WETH",
+    "decimals": 18,
+    "address": "0x4200000000000000000000000000000000000006",
+    "totalHolders": 2500000
+  },
+  "simulationResult": {
+    "buyTax": 0,
+    "sellTax": 0,
+    "transferTax": 0,
+    "buyGas": 45000,
+    "sellGas": 45000
+  },
+  "honeypotResult": {
+    "isHoneypot": false
+  }
+}

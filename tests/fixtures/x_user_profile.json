@@ -1,0 +1,29 @@
+{
+  "data": {
+    "id": "1845123456789",
+    "name": "Project Aegis",
+    "username": "aegis_desk",
+    "created_at": "2024-01-15T12:00:00.000Z",
+    "description": "Autonomous quantitative on-chain microcap trading desk.",
+    "verified": true,
+    "public_metrics": {
+      "followers_count": 14200,
+      "following_count": 120,
+      "tweet_count": 450,
+      "listed_count": 35
+    },
+    "entities": {
+      "url": {
+        "urls": [
+          {
+            "start": 0,
+            "end": 22,
+            "url": "https://t.co/xyz",
+            "expanded_url": "https://aegisdesk.xyz",
+            "display_url": "aegisdesk.xyz"
+          }
+        ]
+      }
+    }
+  }
+}
