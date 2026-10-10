@@ -247,6 +247,8 @@ async def run_trading_desk(
         config=config.risk,
     )
 
+    from runtime import build_judge
+
     pipeline = Pipeline(
         config=config,
         book=book,
@@ -254,6 +256,7 @@ async def run_trading_desk(
         price_feed=pf,
         circuit_breaker=cb,
         clock=clk,
+        judge=build_judge(config),
         discovery_source=discovery_source,
     )
 
