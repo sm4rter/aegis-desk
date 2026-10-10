@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="A local, read-only dashboard for AEGIS paper market scans."
+      content="Local, read-only control room for the AEGIS trading desk: position, trades, pipeline funnel, risk limits and market scans."
     />
     <title>AEGIS Desk | Market Observatory</title>
     <link rel="stylesheet" href="/assets/dashboard.css" />
@@ -19,7 +19,8 @@
           <span>AEGIS<span class="brand-muted"> / DESK</span></span>
         </a>
         <div class="topbar-right">
-          <span class="mode-badge"><span class="mode-dot"></span> PAPER / READ ONLY</span>
+          <span class="mode-badge" id="mode-badge"><span class="mode-dot"></span> <span id="mode-label">PAPER</span></span>
+          <span class="desk-pill" id="desk-pill" data-state="unknown">DESK UNKNOWN</span>
           <span class="connection-state" id="connection-state">
             <span class="connection-dot"></span>
             <span id="connection-label">CONNECTING</span>
@@ -27,147 +28,344 @@
         </div>
       </header>
 
+      <nav class="tabs" id="tabs" aria-label="Dashboard sections">
+        <button class="tab is-active" data-tab="overview" type="button">Overview</button>
+        <button class="tab" data-tab="trades" type="button">Trades</button>
+        <button class="tab" data-tab="pipeline" type="button">Pipeline</button>
+        <button class="tab" data-tab="scanner" type="button">Market scanner</button>
+        <button class="tab" data-tab="system" type="button">System</button>
+      </nav>
+
       <main>
-        <section class="hero">
-          <div class="hero-copy">
-            <p class="eyebrow"><span class="eyebrow-rule"></span> MARKET OBSERVATORY</p>
-            <h1>Find signal.<br /><span>Ignore the noise.</span></h1>
-            <p class="hero-description">
-              A measured read of new liquidity pools across Solana, Base, and BSC.
-              Every result is market-filtered only, never an execution instruction.
-            </p>
-            <div class="hero-meta">
-              <span class="meta-item"><span class="meta-check">01</span> Public market data</span>
-              <span class="meta-item"><span class="meta-check">02</span> No wallet loaded</span>
-              <span class="meta-item"><span class="meta-check">03</span> No orders sent</span>
-            </div>
+        <h1 class="visually-hidden">AEGIS trading desk control room</h1>
+
+        <!-- OVERVIEW -->
+        <section class="tab-panel is-active" id="tab-overview">
+          <div class="banner" id="desk-banner" data-state="unknown">
+            <strong id="banner-title">Checking desk...</strong>
+            <span id="banner-detail"></span>
           </div>
 
-          <aside class="run-card" aria-labelledby="run-title">
-            <div class="run-card-top">
-              <span class="live-indicator"><span></span> ON DEMAND</span>
-              <span class="run-card-index">SCAN / 001</span>
+          <section class="metrics-grid" aria-label="Desk metrics">
+            <article class="metric-card metric-accent">
+              <div class="metric-label">Equity <span class="metric-index">01</span></div>
+              <div class="metric-value" id="m-equity">--</div>
+              <div class="metric-foot" id="m-equity-foot">Latest snapshot</div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-label">Drawdown (24h) <span class="metric-index">02</span></div>
+              <div class="metric-value" id="m-drawdown">--</div>
+              <div class="metric-foot" id="m-drawdown-foot">Freeze at --</div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-label">Realized P&amp;L <span class="metric-index">03</span></div>
+              <div class="metric-value" id="m-pnl">--</div>
+              <div class="metric-foot" id="m-pnl-foot">Closed trades</div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-label">Win rate <span class="metric-index">04</span></div>
+              <div class="metric-value" id="m-winrate">--</div>
+              <div class="metric-foot" id="m-winrate-foot">0 trades</div>
+            </article>
+          </section>
+
+          <section class="insight-grid">
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">CAPITAL</p>
+                  <h2>Equity curve</h2>
+                </div>
+                <span class="panel-tag" id="equity-tag">NO DATA</span>
+              </div>
+              <div class="equity-chart" id="equity-chart"><p class="empty-copy">Equity snapshots appear once the desk is running.</p></div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">EXPOSURE</p>
+                  <h2>Open position</h2>
+                </div>
+                <span class="panel-tag" id="position-tag">FLAT</span>
+              </div>
+              <div id="position-body"><p class="empty-copy">No open position. The desk holds at most one at a time.</p></div>
+            </article>
+          </section>
+        </section>
+
+        <!-- TRADES -->
+        <section class="tab-panel" id="tab-trades">
+          <section class="panel">
+            <div class="panel-heading results-heading">
+              <div>
+                <p class="eyebrow">LEDGER</p>
+                <h2>Closed trades</h2>
+              </div>
+              <span class="panel-tag" id="trades-tag">0 TRADES</span>
             </div>
-            <h2 id="run-title">Take a fresh reading</h2>
-            <p>
-              Pull configured new-pool pages and apply the current arithmetic filters.
-              This takes a few seconds.
-            </p>
-            <button class="scan-button" id="scan-button" type="button">
-              <span id="scan-button-label">Run market scan</span>
-              <span class="button-arrow" aria-hidden="true">↗</span>
-            </button>
-            <p class="scan-feedback" id="scan-feedback" aria-live="polite">
-              Ready when you are.
-            </p>
-          </aside>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Asset</th>
+                    <th scope="col">Closed</th>
+                    <th scope="col">Entry</th>
+                    <th scope="col">Exit</th>
+                    <th scope="col">Size</th>
+                    <th scope="col">P&amp;L</th>
+                    <th scope="col">Held</th>
+                    <th scope="col">Exit reason</th>
+                  </tr>
+                </thead>
+                <tbody id="trade-rows"></tbody>
+              </table>
+              <div class="empty-results" id="trades-empty">
+                <span class="empty-orbit" aria-hidden="true"></span>
+                <h3>No closed trades yet</h3>
+                <p>Trades appear here after the desk enters and exits a position.</p>
+              </div>
+            </div>
+          </section>
         </section>
 
-        <section class="metrics-grid" aria-label="Latest scan metrics">
-          <article class="metric-card">
-            <div class="metric-label">Pools fetched <span class="metric-index">01</span></div>
-            <div class="metric-value" id="metric-fetched">--</div>
-            <div class="metric-foot">From public new-pool feeds</div>
-          </article>
-          <article class="metric-card">
-            <div class="metric-label">Normalized <span class="metric-index">02</span></div>
-            <div class="metric-value" id="metric-normalized">--</div>
-            <div class="metric-foot">Usable market records</div>
-          </article>
-          <article class="metric-card metric-accent">
-            <div class="metric-label">Market-filter hits <span class="metric-index">03</span></div>
-            <div class="metric-value" id="metric-passed">--</div>
-            <div class="metric-foot">Before per-token deduplication</div>
-          </article>
-          <article class="metric-card">
-            <div class="metric-label">Provider failures <span class="metric-index">04</span></div>
-            <div class="metric-value" id="metric-failures">--</div>
-            <div class="metric-foot" id="metric-failure-note">Latest cycle</div>
-          </article>
+        <!-- PIPELINE -->
+        <section class="tab-panel" id="tab-pipeline">
+          <section class="insight-grid">
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">LAST 24 HOURS</p>
+                  <h2>Funnel by stage</h2>
+                </div>
+                <span class="panel-tag" id="funnel-tag">--</span>
+              </div>
+              <div class="rejection-list" id="funnel-list"><p class="empty-copy">No pipeline decisions recorded yet.</p></div>
+            </article>
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">DESK SCAN</p>
+                  <h2>Latest cycle</h2>
+                </div>
+                <span class="panel-tag" id="lastscan-tag">--</span>
+              </div>
+              <div id="lastscan-body"><p class="empty-copy">The desk has not completed a scan yet.</p></div>
+            </article>
+          </section>
+
+          <section class="insight-grid">
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">COOL-DOWN</p>
+                  <h2>Bench</h2>
+                </div>
+                <span class="panel-tag" id="bench-tag">0 ACTIVE</span>
+              </div>
+              <div class="pill-row" id="bench-counts"></div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Token</th><th>Reason</th><th>Tier</th><th>Until</th></tr></thead>
+                  <tbody id="bench-rows"></tbody>
+                </table>
+                <p class="empty-copy" id="bench-empty">Nothing benched.</p>
+              </div>
+            </article>
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">JOURNAL</p>
+                  <h2>Recent decisions</h2>
+                </div>
+                <span class="panel-tag" id="decisions-tag">0</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Time</th><th>Token</th><th>Stage</th><th>Outcome</th><th>Reason</th></tr></thead>
+                  <tbody id="decision-rows"></tbody>
+                </table>
+                <p class="empty-copy" id="decisions-empty">No decisions journaled yet.</p>
+              </div>
+            </article>
+          </section>
         </section>
 
-        <section class="insight-grid">
-          <article class="panel">
+        <!-- SCANNER (market filters only) -->
+        <section class="tab-panel" id="tab-scanner">
+          <section class="hero">
+            <div class="hero-copy">
+              <p class="eyebrow"><span class="eyebrow-rule"></span> MARKET OBSERVATORY</p>
+              <h2 class="hero-title">Find signal.<br /><span>Ignore the noise.</span></h2>
+              <p class="hero-description">
+                A measured read of new liquidity pools across Solana, Base, and BSC.
+                Every result is market-filtered only, never an execution instruction.
+              </p>
+              <div class="hero-meta">
+                <span class="meta-item"><span class="meta-check">01</span> Public market data</span>
+                <span class="meta-item"><span class="meta-check">02</span> No wallet loaded</span>
+                <span class="meta-item"><span class="meta-check">03</span> No orders sent</span>
+              </div>
+            </div>
+
+            <aside class="run-card" aria-labelledby="run-title">
+              <div class="run-card-top">
+                <span class="live-indicator"><span></span> ON DEMAND</span>
+                <span class="run-card-index">SCAN / 001</span>
+              </div>
+              <h2 id="run-title">Take a fresh reading</h2>
+              <p>
+                Pull configured new-pool pages and apply the current arithmetic filters.
+                This takes a few seconds.
+              </p>
+              <button class="scan-button" id="scan-button" type="button">
+                <span id="scan-button-label">Run market scan</span>
+                <span class="button-arrow" aria-hidden="true">↗</span>
+              </button>
+              <p class="scan-feedback" id="scan-feedback" aria-live="polite">Ready when you are.</p>
+            </aside>
+          </section>
+
+          <section class="metrics-grid" aria-label="Latest scan metrics">
+            <article class="metric-card">
+              <div class="metric-label">Pools fetched <span class="metric-index">01</span></div>
+              <div class="metric-value" id="metric-fetched">--</div>
+              <div class="metric-foot">From public new-pool feeds</div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-label">Normalized <span class="metric-index">02</span></div>
+              <div class="metric-value" id="metric-normalized">--</div>
+              <div class="metric-foot">Usable market records</div>
+            </article>
+            <article class="metric-card metric-accent">
+              <div class="metric-label">Market-filter hits <span class="metric-index">03</span></div>
+              <div class="metric-value" id="metric-passed">--</div>
+              <div class="metric-foot">Before per-token deduplication</div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-label">Provider failures <span class="metric-index">04</span></div>
+              <div class="metric-value" id="metric-failures">--</div>
+              <div class="metric-foot" id="metric-failure-note">Latest cycle</div>
+            </article>
+          </section>
+
+          <section class="insight-grid">
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">QUALITY CONTROL</p>
+                  <h2>Why pools were filtered</h2>
+                </div>
+                <span class="panel-tag" id="pass-rate">PASS RATE --</span>
+              </div>
+              <div class="rejection-list" id="rejection-list">
+                <p class="empty-copy">Run a scan to see the filter breakdown.</p>
+              </div>
+              <p class="panel-note">
+                A high rejection count is expected: the filters screen for minimum age, liquidity,
+                volume, market cap, and activity.
+              </p>
+            </article>
+
+            <article class="panel history-panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">RECENT READINGS</p>
+                  <h2>Filter-hit trend</h2>
+                </div>
+                <span class="panel-tag">LAST 12 SCANS</span>
+              </div>
+              <div class="history-chart" id="history-chart" role="img" aria-label="Market-filter hits across recent scans">
+                <p class="empty-copy">Recent scans will appear here.</p>
+              </div>
+              <div class="history-legend">
+                <span><span class="legend-dot"></span> Pools passing market filters</span>
+                <span id="last-scan">No scan yet</span>
+              </div>
+            </article>
+          </section>
+
+          <section class="panel results-panel">
+            <div class="panel-heading results-heading">
+              <div>
+                <p class="eyebrow">OBSERVATIONS</p>
+                <h2>Market-filter matches</h2>
+              </div>
+              <span class="panel-tag" id="reported-count">0 REPORTED</span>
+            </div>
+            <div class="notice">
+              <span class="notice-mark" aria-hidden="true">!</span>
+              <p>
+                These are <strong>not trade signals</strong>. This scan does not run contract-security,
+                social, or LLM review and cannot place orders.
+              </p>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Asset</th>
+                    <th scope="col">Network</th>
+                    <th scope="col">Price</th>
+                    <th scope="col">Liquidity</th>
+                    <th scope="col">24h volume</th>
+                    <th scope="col">Pool age</th>
+                  </tr>
+                </thead>
+                <tbody id="candidate-rows"></tbody>
+              </table>
+              <div class="empty-results" id="candidate-empty">
+                <span class="empty-orbit" aria-hidden="true"></span>
+                <h3>No market-filter matches yet</h3>
+                <p>Run a scan to inspect newly discovered pools.</p>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <!-- SYSTEM -->
+        <section class="tab-panel" id="tab-system">
+          <section class="insight-grid">
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">READINESS</p>
+                  <h2>Configuration checks</h2>
+                </div>
+                <span class="panel-tag" id="readiness-tag">--</span>
+              </div>
+              <ul class="check-list" id="readiness-list"></ul>
+              <p class="panel-note">Presence only. Secret values are never sent to the browser.</p>
+            </article>
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">PIPELINE WIRING</p>
+                  <h2>Desk components</h2>
+                </div>
+                <span class="panel-tag" id="components-tag">--</span>
+              </div>
+              <ul class="check-list" id="components-list"></ul>
+              <p class="panel-note">Reported by the running desk itself. Missing stages fail closed: no entries.</p>
+            </article>
+          </section>
+
+          <section class="panel">
             <div class="panel-heading">
               <div>
-                <p class="eyebrow">QUALITY CONTROL</p>
-                <h2>Why pools were filtered</h2>
+                <p class="eyebrow">GUARDRAILS</p>
+                <h2>Risk limits &amp; filters</h2>
               </div>
-              <span class="panel-tag" id="pass-rate">PASS RATE --</span>
+              <span class="panel-tag" id="schema-tag">--</span>
             </div>
-            <div class="rejection-list" id="rejection-list">
-              <p class="empty-copy">Run a scan to see the filter breakdown.</p>
-            </div>
-            <p class="panel-note">
-              A high rejection count is expected: the filters screen for minimum age, liquidity,
-              volume, market cap, and activity.
-            </p>
-          </article>
-
-          <article class="panel history-panel">
-            <div class="panel-heading">
-              <div>
-                <p class="eyebrow">RECENT READINGS</p>
-                <h2>Filter-hit trend</h2>
-              </div>
-              <span class="panel-tag">LAST 12 SCANS</span>
-            </div>
-            <div
-              class="history-chart"
-              id="history-chart"
-              role="img"
-              aria-label="Market-filter hits across recent scans"
-            >
-              <p class="empty-copy">Recent scans will appear here.</p>
-            </div>
-            <div class="history-legend">
-              <span><span class="legend-dot"></span> Pools passing market filters</span>
-              <span id="last-scan">No scan yet</span>
-            </div>
-          </article>
-        </section>
-
-        <section class="panel results-panel">
-          <div class="panel-heading results-heading">
-            <div>
-              <p class="eyebrow">OBSERVATIONS</p>
-              <h2>Market-filter matches</h2>
-            </div>
-            <span class="panel-tag" id="reported-count">0 REPORTED</span>
-          </div>
-          <div class="notice">
-            <span class="notice-mark" aria-hidden="true">!</span>
-            <p>
-              These are <strong>not trade signals</strong>. This scan does not run contract-security,
-              social, or LLM review and cannot place orders.
-            </p>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Asset</th>
-                  <th scope="col">Network</th>
-                  <th scope="col">Price</th>
-                  <th scope="col">Liquidity</th>
-                  <th scope="col">24h volume</th>
-                  <th scope="col">Pool age</th>
-                </tr>
-              </thead>
-              <tbody id="candidate-rows"></tbody>
-            </table>
-            <div class="empty-results" id="candidate-empty">
-              <span class="empty-orbit" aria-hidden="true"></span>
-              <h3>No market-filter matches yet</h3>
-              <p>Run a scan to inspect newly discovered pools.</p>
-            </div>
-          </div>
+            <dl class="kv-grid" id="limits-grid"></dl>
+          </section>
         </section>
       </main>
 
       <footer class="footer">
-        <span>AEGIS DESK <span class="footer-muted">/ LOCAL PAPER SCANNER</span></span>
-        <span>READ-ONLY DATA &middot; NO TRANSACTIONS</span>
+        <span>AEGIS DESK <span class="footer-muted">/ LOCAL CONTROL ROOM</span></span>
+        <span>READ-ONLY &middot; NO TRANSACTIONS FROM THIS PAGE</span>
       </footer>
     </div>
   </body>

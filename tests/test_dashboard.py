@@ -62,3 +62,53 @@ async def test_dashboard_serves_ui_and_runs_scan() -> None:
         assert (await saved_status.json())["report"]["reported_count"] == 0
     finally:
         await client.close()
+
+
+def test_read_desk_overview_missing_db(tmp_path: Path) -> None:
+    from dashboard import read_desk_overview
+
+    overview = read_desk_overview(str(tmp_path / "absent.db"))
+    assert isinstance(overview, dict)
+
+
+@pytest.mark.asyncio
+async def test_read_desk_overview_with_state(tmp_path: Path) -> None:
+    from dashboard import read_desk_overview
+    from database.book import Book
+    from database.db import Database
+
+    path = str(tmp_path / "desk.db")
+    db = Database(path)
+    await db.init()
+    try:
+        book = Book(db)
+        await book.set_system_state("desk_status", '{"components": {"judge": false}}', now=5)
+        await book.set_system_state("last_scan", '{"ts": 8, "summary": {}, "selected": 0}', now=8)
+    finally:
+        await db.close()
+    overview = read_desk_overview(path, now=10)
+    assert overview["db_exists"] is True
+    assert overview["desk"]["running"] is True
+    assert overview["desk"]["status"]["components"]["judge"] is False
+    assert overview["breaker"]["frozen"] is False
+    stale = read_desk_overview(path, now=10_000)
+    assert stale["desk"]["running"] is False
+
+
+@pytest.mark.asyncio
+async def test_api_overview_endpoint() -> None:
+    config = load_config(
+        Path(__file__).resolve().parents[1] / "config.yaml",
+        env={"PAPER_TRADING": "true"},
+    )
+    scanner = PaperScanner(config, EmptyPoolSource())
+    client = TestClient(TestServer(create_dashboard_app(scanner)))
+    await client.start_server()
+    try:
+        response = await client.get("/api/overview")
+        assert response.status == 200
+        body = await response.json()
+        assert {"desk", "readiness", "limits"} <= set(body)
+        assert "sk-" not in str(body)
+    finally:
+        await client.close()

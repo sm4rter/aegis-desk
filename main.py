@@ -248,6 +248,25 @@ async def run_trading_desk(
     supervisor = Supervisor(clock=clk, alerter=alerter)
     shutdown_event = asyncio.Event()
 
+    # Publish what is actually wired so the dashboard never overstates readiness.
+    await book.set_system_state(
+        "desk_status",
+        json.dumps(
+            {
+                "started_at": int(clk.now()),
+                "paper_trading": config.mode.paper_trading,
+                "components": {
+                    "discovery": pipeline.discovery_source is not None,
+                    "security_checker": pipeline.security_checker is not None,
+                    "judge": pipeline.judge is not None,
+                    "social_provider": pipeline.social_provider is not None,
+                    "executor": pipeline.executor is not None,
+                    "circuit_breaker": pipeline.circuit_breaker is not None,
+                },
+            }
+        ),
+    )
+
     # 4. Long-running Task Definitions
     cycles_completed = 0
 
@@ -257,6 +276,19 @@ async def run_trading_desk(
             supervisor.heartbeat("scanner")
             try:
                 scan_res = await pipeline.scan_once()
+                await book.set_system_state(
+                    "last_scan",
+                    json.dumps(
+                        {
+                            "ts": int(clk.now()),
+                            "summary": scan_res.summary,
+                            "selected": getattr(
+                                getattr(scan_res.selected, "token", None), "address", None
+                            ),
+                        },
+                        default=str,
+                    ),
+                )
                 if scan_res.selected and not await book.has_active_position():
                     logger.info(
                         "Candidate selected: %s. Entering...",

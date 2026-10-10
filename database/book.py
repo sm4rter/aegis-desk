@@ -836,7 +836,14 @@ class Book:
 
         async with self.db.write_lock:
             assert self.db.write_conn is not None
-            await self.db.write_conn.execute("BEGIN IMMEDIATE")
+            try:
+                await self.db.write_conn.execute("BEGIN IMMEDIATE")
+            except Exception as e:
+                if "within a transaction" in str(e):
+                    await self.db.write_conn.execute("ROLLBACK")
+                    await self.db.write_conn.execute("BEGIN IMMEDIATE")
+                else:
+                    raise
             try:
                 # Get the position
                 cursor = await self.db.write_conn.execute(
@@ -1180,6 +1187,26 @@ class Book:
                         await self.db.write_conn.execute("ROLLBACK")
                         raise
         return False
+
+    async def set_system_state(self, key: str, value: str, now: int | None = None) -> None:
+        """Upsert a key in system_state (read by the dashboard to show live desk status)."""
+        ts = int(time.time()) if now is None else now
+        async with self.db.write_lock:
+            assert self.db.write_conn is not None
+            await self.db.write_conn.execute("BEGIN IMMEDIATE")
+            try:
+                await self.db.write_conn.execute(
+                    """
+                    INSERT INTO system_state (key, value, updated_at) VALUES (?, ?, ?)
+                    ON CONFLICT(key) DO UPDATE SET
+                    value = excluded.value, updated_at = excluded.updated_at
+                    """,
+                    (key, value, ts),
+                )
+                await self.db.write_conn.execute("COMMIT")
+            except Exception:
+                await self.db.write_conn.execute("ROLLBACK")
+                raise
 
     async def is_frozen(self) -> bool:
         """Check if trading desk is persistently frozen [CB-02]."""

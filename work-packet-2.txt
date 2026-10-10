@@ -1,6 +1,0 @@
-You did a good start, but note that the root of the project is ALREADY `aegis_desk`. You accidentally created a nested `aegis_desk/main.py`.
-1. Move your changes from `aegis_desk/main.py` into the root `./main.py` and delete the `aegis_desk` folder. Also, fix the `tests/test_main.py` import to `from main import main` instead of `from aegis_desk.main ...`.
-2. Continue implementing the missing alignment markers from `reviews/alignment_review.json`. You must write actual code logic and actual Pytest tests matching EACH of the remaining 43 markers (e.g. `[[DB-WAL]]`, `[[F-JOURNAL]]`, `[[G-LIVE-SCOPE]]`, etc.).
-3. Complete the gate scripts in `scripts/` (`check_config_usage.py`, `check_handoff.py`, `check_repo.py`, `check_traceability.py`, `run_gates.py`). Make sure they parse the files properly and do real checks as per TRACEABILITY.md, and ensure the tests in `tests/test_gates.py` are robust.
-4. Run `ruff check . --fix` to fix the linting errors you introduced, and ensure `pytest tests/` passes.
-Keep going until you have addressed ALL 46 missing markers!

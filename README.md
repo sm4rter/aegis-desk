@@ -92,6 +92,17 @@ python main.py --selftest --offline
 
 ## 4. Runbook & CLI Commands
 
+### Web Observability Dashboard
+Launch the real-time dark dashboard:
+```bash
+python main.py dashboard
+```
+Open **http://127.0.0.1:8765** in any browser.
+- **Read-Only SQLite (`file:desk.db?mode=ro`):** Polling the UI will never lock the active database or conflict with trading operations.
+- **Real-Time Desk Heartbeat:** Live running status, cycle count, and active position telemetry.
+- **Manual Scan Trigger:** Run on-demand pool discovery against GeckoTerminal and DexScreener via the "Run Scan" button (`/api/scan`).
+- **Accounting & Funnel:** Visualizes closed trades, win/loss rates, net PnL, equity curves, and rejection funnels.
+
 ### Paper Trading Mode (Default)
 Run single scan cycle:
 ```bash
