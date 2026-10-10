@@ -36,7 +36,7 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
   - [x] M4: Arithmetic filters (`filters/arithmetic.py`, `tests/unit/test_m4_filters.py`).
   - [x] M5: Chain security (`filters/chain_security.py`, `security/holders.py`, `security/solana.py`, `security/evm.py`, `tests/unit/test_m5_chain_security.py`).
   - [x] M6: Social cocoon (`social/cocoon.py`, `social/providers.py`, `tests/unit/test_m6_social.py`).
-  - [ ] M7: Brain judge (`brain/judge.py`)
+  - [x] M7: Brain judge (`brain/judge.py`, `judge.py`, `tests/unit/test_m7_judge.py`).
   - [ ] M8: Scoring & sizing (`scoring/picker.py`, `sizing.py`)
   - [ ] M9: Execution (`execution/broker.py`, `paper.py`, `jupiter.py`, `jito.py`, `evm_dex.py`)
   - [ ] M10: Risk engine & breakers (`execution/risk_engine.py`, `breakers.py`)
@@ -47,8 +47,9 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
 - [ ] Phase 6 — handover
 
 ## Last gate result
-Milestone M6 passed: 348 pytest passing, 0 ruff errors, placeholder checks passed.
+Milestone M7 passed: 357 pytest passing, 0 ruff errors, placeholder checks passed.
 
 ## Next action
-Phase 4: Milestone M7 (`brain/judge.py`, `judge.py`, `DEF-03`).
+Phase 4: Milestone M8 (`scoring/picker.py`, `sizing.py`, `S5-01`..`S5-04`, `S6-01`).
+
 
