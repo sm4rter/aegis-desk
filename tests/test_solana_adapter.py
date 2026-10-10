@@ -1,5 +1,3 @@
-import pytest
-
 """Tests for M9 Solana live adapter against fakes (SPEC §8.4).
 
 Markers:
@@ -14,6 +12,7 @@ import base64
 from decimal import Decimal
 from unittest.mock import AsyncMock
 
+import pytest
 from solders.hash import Hash
 from solders.instruction import AccountMeta, Instruction
 from solders.keypair import Keypair

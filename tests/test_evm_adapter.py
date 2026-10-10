@@ -1,5 +1,3 @@
-import pytest
-
 """Tests for M10 EVM live adapter against fakes (SPEC §8.5).
 
 Markers:
@@ -12,6 +10,7 @@ Markers:
 
 from decimal import Decimal
 
+import pytest
 from web3 import AsyncWeb3
 from web3.middleware import ExtraDataToPOAMiddleware
 

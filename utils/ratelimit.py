@@ -20,7 +20,8 @@ class TokenBucket:
         self.last_update = self.clock.monotonic()
         self.lock = asyncio.Lock()
 
-    async def acquire(self) -> None:
+    async def acquire(self, timeout_seconds: float | None = None) -> bool:
+        start_mono = self.clock.monotonic()
         async with self.lock:
             while True:
                 now = self.clock.monotonic()
@@ -33,8 +34,14 @@ class TokenBucket:
 
                 if self.tokens >= 1.0:
                     self.tokens -= 1.0
-                    return
+                    return True
 
                 wait_time = (1.0 - self.tokens) / self.rate_per_second
+                if timeout_seconds is not None:
+                    remaining = timeout_seconds - (self.clock.monotonic() - start_mono)
+                    if remaining < wait_time or remaining <= 0:
+                        return False
+                    wait_time = min(wait_time, remaining)
+
                 if wait_time > 0:
                     await self.clock.sleep(wait_time)

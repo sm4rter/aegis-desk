@@ -8,6 +8,10 @@ for arg in "$@"; do
     fi
 done
 
+if [ -d ".venv" ]; then
+    export PATH="$(pwd)/.venv/bin:$PATH"
+fi
+
 echo "=== AEGIS DESK VERIFICATION (QUICK=$QUICK) ==="
 
 # 1. Placeholders

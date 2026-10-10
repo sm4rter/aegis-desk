@@ -30,11 +30,24 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
     - `ruff check`: 23 errors in tests/code
     - `mypy`: 8 errors in 7 files
 - [ ] Phase 4 — implementation M1..M13
+  - [x] M1: Foundations — config, schemas, retry, rate limit, clock (`utils/retry.py`, `utils/http.py`, `utils/clock.py`, `utils/ratelimit.py`, `models/schemas.py`, `config.py`, `tests/unit/test_m1_contracts.py`).
+  - [ ] M2: Database & book (`database/db.py`, `database/book.py`)
+  - [ ] M3: Ingestion (`geckoterminal.py`, `dexscreener.py`)
+  - [ ] M4: Arithmetic filters (`filters/arithmetic.py`)
+  - [ ] M5: Chain security (`filters/chain_security.py`)
+  - [ ] M6: Social cocoon (`social/cocoon.py`)
+  - [ ] M7: Brain judge (`brain/judge.py`)
+  - [ ] M8: Scoring & sizing (`scoring/picker.py`, `sizing.py`)
+  - [ ] M9: Execution (`execution/broker.py`, `paper.py`, `jupiter.py`, `jito.py`, `evm_dex.py`)
+  - [ ] M10: Risk engine & breakers (`execution/risk_engine.py`, `breakers.py`)
+  - [ ] M11: Alerts (`alerts/telegram.py`)
+  - [ ] M12: Supervisor & CLI (`main.py`)
+  - [ ] M13: Hardening (`check_traceability.py`, pinned deps, clean lints)
 - [ ] Phase 5 — DB migration + parity
 - [ ] Phase 6 — handover
 
 ## Last gate result
-Phase 3 complete. Tooling installed, API notes & fixtures captured, baseline recorded.
+Milestone M1 passed: 309 pytest passing, 0 ruff errors, placeholder checks passed.
 
 ## Next action
-Phase 4: Milestone M1 (`config.py`, `models/schemas.py`, `utils/*`).
+Phase 4: Milestone M2 (`database/db.py`, `database/book.py` schema alignment and atomic operations).

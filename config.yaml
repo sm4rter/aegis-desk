@@ -1,7 +1,7 @@
 mode:
   paper_trading: "${PAPER_TRADING:-true}"
-  live_confirm_env: AEGIS_LIVE_CONFIRM
-  live_confirm_value: I_ACCEPT_REAL_FUND_RISK
+  live_confirm_env: LIVE_TRADING_CONFIRM
+  live_confirm_value: I_ACCEPT_REAL_FUNDS_RISK
 
 runtime:
   db_path: desk.db
@@ -123,13 +123,13 @@ llm:
 
 scoring:
   weights: { momentum: 0.35, safety: 0.35, social: 0.30 }
-  vol_liq_ratio_cap: 0.5
+  vol_liq_ratio_cap: 0.25
   min_composite: 6.5
 
 risk:
   position_size_pct_of_bankroll: 1.5
-  max_position_usd: 250
-  min_position_usd: 10
+  max_position_usd: 100.0
+  min_position_usd: 5.0
   max_pool_fraction: 0.01
   native_reserve_usd: 5
   max_round_trip_cost_pct: 4.0
@@ -161,11 +161,11 @@ execution:
     rpc_url: "${SOLANA_RPC_URL:-https://api.mainnet-beta.solana.com}"
     wallet_private_key: "${WALLET_PRIVATE_KEY:-}"
     commitment: confirmed
-    jupiter_api_url: "${JUPITER_API_URL:-https://quote-api.jup.ag/v6}"
+    jupiter_api_url: "${JUPITER_API_URL:-https://api.jup.ag/swap/v1/quote}"
     jupiter_api_key: "${JUPITER_API_KEY:-}"
     jito_block_engine_url: "${JITO_BLOCK_ENGINE_URL:-https://mainnet.block-engine.jito.wtf}"
     entry_slippage_bps: 200
-    exit_slippage_ladder_bps: [300, 800, 1500, 3000]
+    exit_slippage_ladder_bps: [200, 500, 1000]
     jito_tip_sol: { min: 0.001, max: 0.005 }
     priority_fee: { percentile: 0.75, max_lamports: 1000000 }
     confirm_timeout_seconds: 25
@@ -173,12 +173,15 @@ execution:
     max_entry_attempts: 3
     allow_public_fallback_on_exit: true
     public_fallback_after_failures: 2
-    known_amm_authorities: []
+    known_amm_authorities:
+      - "5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1"
+      - "GpMZbSM2GgvTKHJirzeGfMFoaZ8UR2X7F4v8vHTvxFbL"
+      - "1nc1nerator11111111111111111111111111111111"
     tx_url: "https://solscan.io/tx/{tx}"
   evm:
     wallet_private_key: "${EVM_WALLET_PRIVATE_KEY:-}"
     entry_slippage_bps: 250
-    exit_slippage_ladder_bps: [300, 800, 1500, 3000]
+    exit_slippage_ladder_bps: [200, 500, 1000]
     deadline_seconds: 60
     receipt_timeout_seconds: 45
     receipt_confirmations: 3

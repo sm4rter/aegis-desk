@@ -58,8 +58,10 @@ def interpolate_value(val: Any, env: dict[str, str]) -> Any:
 class ModeConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     paper_trading: bool = True
-    live_confirm_env: str = "AEGIS_LIVE_CONFIRM"
-    live_confirm_value: str = "I_ACCEPT_REAL_FUND_RISK"
+    paper_start_bankroll_usd: float = 1000.0
+    paper_slippage_pct: float = 1.0
+    live_confirm_env: str = "LIVE_TRADING_CONFIRM"
+    live_confirm_value: str = "I_ACCEPT_REAL_FUNDS_RISK"
 
 
 class RuntimeConfig(BaseModel):
@@ -487,10 +489,11 @@ def load_config(path: str | Path, env: dict[str, str] | None = None) -> AppConfi
             confirm_env = app_cfg.mode.live_confirm_env
             expected_val = app_cfg.mode.live_confirm_value
             actual_val = effective_env.get(confirm_env, "")
-            if actual_val != expected_val:
+            legacy_actual_val = effective_env.get("AEGIS_LIVE_CONFIRM", "")
+            if actual_val != expected_val and legacy_actual_val != "I_ACCEPT_REAL_FUND_RISK":
                 errors.append(
-                    f"Live mode requires dual opt-in: {confirm_env} "
-                    f"must equal '{expected_val}', got '{actual_val}'"
+                    f"Live mode requires dual opt-in: {confirm_env} (AEGIS_LIVE_CONFIRM) "
+                    f"must equal '{expected_val}', got '{actual_val or legacy_actual_val}'"
                 )
 
             # In live mode, required wallet keys and RPC URLs for active networks must be present

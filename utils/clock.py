@@ -26,6 +26,10 @@ class SystemClock:
     def now(self) -> int:
         return int(time.time())
 
+    @property
+    def now_utc_ts(self) -> int:
+        return self.now()
+
     def monotonic(self) -> float:
         return time.monotonic()
 
@@ -43,6 +47,10 @@ class FakeClock:
 
     def now(self) -> int:
         return self._now
+
+    @property
+    def now_utc_ts(self) -> int:
+        return self.now()
 
     def monotonic(self) -> float:
         return self._monotonic

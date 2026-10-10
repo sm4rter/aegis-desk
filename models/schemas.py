@@ -97,8 +97,11 @@ class NormalizedToken(BaseModel):
     source_provenance: dict[str, str] = Field(default_factory=dict)
 
     @classmethod
-    def from_raw(cls, raw: RawPool, now: int) -> "NormalizedToken":
+    def from_raw(
+        cls, raw: RawPool, now: int | None = None, now_ts: int | None = None
+    ) -> "NormalizedToken":
         """Stage 1 normalization: parses primary payload and fills gaps from secondary."""
+        current_now = now_ts if now_ts is not None else (now if now is not None else 0)
         source = raw.source.lower()
         prov: dict[str, str] = {}
 
@@ -138,13 +141,13 @@ class NormalizedToken(BaseModel):
         created_at_ts = data.get("created_at_ts")
         if created_at_ts is None:
             raise NormalizationError("Missing created_at_ts", reason=Reason.data_unavailable)
-        if created_at_ts > now:
+        if created_at_ts > current_now:
             raise NormalizationError(
-                f"Future creation timestamp: {created_at_ts} > {now}",
+                f"Future creation timestamp: {created_at_ts} > {current_now}",
                 reason=Reason.data_unavailable,
             )
 
-        age_minutes = (now - created_at_ts) / 60.0
+        age_minutes = (current_now - created_at_ts) / 60.0
 
         # Validate required numerical fields
         price_usd = _to_float(data.get("price_usd"))
@@ -406,8 +409,26 @@ class SocialProfile(BaseModel):
     is_bot_swarm: bool
     effort_score: float = Field(ge=0.0, le=10.0)
     following_count: int | None = Field(default=None, ge=0)
+    verified: bool = False
     created_after_pool: bool | None = None
     created_at_ts: int | None = Field(default=None, ge=0)
+
+    @property
+    def account_created_ts(self) -> int | None:
+        return self.created_at_ts
+
+
+class JudgeCard(BaseModel):
+    """The exact payload sent to the LLM built only from validated numbers per §5."""
+    model_config = ConfigDict(extra="forbid")
+
+    ticker: str
+    mcap: float = Field(ge=0.0)
+    liq: float = Field(ge=0.0)
+    vol_5m: float = Field(ge=0.0)
+    tx_5m: int = Field(ge=0)
+    top_holders: float = Field(ge=0.0, le=100.0)
+    social: str = ""
 
 
 class JudgeVerdict(BaseModel):
@@ -453,6 +474,8 @@ class Position(BaseModel):
     trailing_stop_price: float = Field(ge=0.0)
     stage: Stage | Literal["ENTERING", "RUNNING", "TP1_HIT", "TP2_HIT", "EXITING"] = Stage.RUNNING
     initial_tokens: float = Field(ge=0.0, default=0.0)
+    initial_size_usd: float = Field(ge=0.0, default=0.0)
+    realized_usd: float = Field(ge=0.0, default=0.0)
     realized_proceeds_usd: float = Field(ge=0.0, default=0.0)
     fees_usd: float = Field(ge=0.0, default=0.0)
     entry_liquidity_usd: float = Field(ge=0.0, default=0.0)
