@@ -41,16 +41,16 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
   - [x] M9: Execution (`execution/broker.py`, `execution/paper.py`, `execution/jupiter.py`, `execution/jito.py`, `execution/evm_dex.py`, `tests/unit/test_m9_execution.py`).
   - [x] M10: Risk engine & breakers (`execution/risk_engine.py`, `breakers.py`, `database/book.py`, `tests/unit/test_m10_risk.py`).
   - [x] M11: Alerts (`alerts/telegram.py`, `execution/telegram.py`, `tests/unit/test_m11_alerts.py`).
-  - [ ] M12: Supervisor & CLI (`main.py`)
+  - [x] M12: Supervisor & CLI (`main.py`, `execution/supervisor.py`, `tests/unit/test_m12_orchestration.py`).
   - [ ] M13: Hardening (`check_traceability.py`, pinned deps, clean lints)
 - [ ] Phase 5 — DB migration + parity
 - [ ] Phase 6 — handover
 
 ## Last gate result
-Milestone M11 passed: 386 pytest passing, 0 ruff errors, placeholder checks passed.
+Milestone M12 passed: 398 pytest passing, 0 ruff errors, placeholder checks passed (`./scripts/verify_all.sh --quick` exits 0).
 
 ## Next action
-Phase 4: Milestone M12 (`main.py`, supervisor, TaskGroup, CLI flags, signal handling, [CB-05..07, GEN-03, GEN-06, S0-05, S0-06, DEF-02, DEF-08]).
+Phase 4: Milestone M13 (Hardening, traceability, mypy strictness across all remaining legacy files, pinned requirements.txt, [GEN-01, GEN-02, GEN-07, GEN-08, GEN-10, DEF-09, DEF-10, DEF-11, DEF-13]).
 
 
 

@@ -132,6 +132,19 @@ class PaperExecutor:
             transient=False,
         )
 
+    async def reconcile(self, intent: OrderIntent) -> ReconcileResult:
+        """[[E-PAPER]] Reconcile paper order intent."""
+        status = (
+            ExecutionStatus.CONFIRMED
+            if intent.state == "CONFIRMED"
+            else ExecutionStatus.FAILED_FINAL
+        )
+        return ReconcileResult(
+            status=status,
+            chain_evidence={"intent_id": intent.id},
+            transient=False,
+        )
+
 
 class Executor:
     """[[I-OWNERSHIP]] Executor facade receiving an OrderJournal and ExecutionAdapters.

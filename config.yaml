@@ -4,7 +4,7 @@ mode:
   live_confirm_value: I_ACCEPT_REAL_FUNDS_RISK
 
 runtime:
-  db_path: desk.db
+  db_path: "${DATABASE_PATH:-desk.db}"
   log_dir: logs
   log_level: INFO
   networks: [solana, base, bsc]

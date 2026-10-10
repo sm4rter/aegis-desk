@@ -245,7 +245,7 @@ class Judge:
         except Exception as e:
             logger.warning("Beta parse failed, attempting fallback to JSON mode: %s", e)
             # Fall back to JSON mode plus Pydantic validation if provider lacks strict parse [S4-01]
-            response = await client.chat.completions.create(
+            fallback_resp = await client.chat.completions.create(
                 model=self.config.model,
                 temperature=self.config.temperature,
                 max_tokens=300,
@@ -255,7 +255,7 @@ class Judge:
                 ],
                 response_format={"type": "json_object"},
             )
-            raw_content = response.choices[0].message.content or "{}"
+            raw_content = fallback_resp.choices[0].message.content or "{}"
             return JudgeVerdict.model_validate_json(raw_content)
 
     async def evaluate(

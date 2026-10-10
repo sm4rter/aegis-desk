@@ -27,6 +27,7 @@ from models.contracts import (
 from models.interfaces import (
     Book,
     CircuitBreaker,
+    Executor,
     PriceFeed,
     RouteProvider,
     SecurityChecker,
@@ -58,7 +59,7 @@ class Pipeline:
         picker: Picker | None = None,
         sizer: Sizer | None = None,
         preflight: PreflightChecker | None = None,
-        executor: Any = None,
+        executor: Executor | None = None,
         route_provider: RouteProvider | None = None,
         price_feed: PriceFeed | None = None,
         circuit_breaker: CircuitBreaker | None = None,
@@ -410,7 +411,14 @@ class Pipeline:
             expected_version=1,
         )
 
-        exec_res = await self.executor.execute(exec_req)
+        if self.executor is not None:
+            exec_res = await self.executor.execute(exec_req)
+        else:
+            return ExecutionResult(
+                status=ExecutionStatus.NOT_SUBMITTED,
+                reason=OperationalReason.route_unavailable,
+                transient=False,
+            )
 
         # 11. Apply confirmed fill and cost
         if exec_res.status == ExecutionStatus.CONFIRMED and exec_res.fill is not None:

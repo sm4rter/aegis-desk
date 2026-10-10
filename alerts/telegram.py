@@ -54,10 +54,25 @@ class TelegramAlerter:
         self.http_client = http_client or HttpClient()
         self.last_send = 0.0
         self._enabled = bool(self.bot_token and self.chat_id)
+        self._worker_task: asyncio.Task[Any] | None = None
 
         if not self._enabled:
             logger.warning("Telegram alerts disabled: missing bot token or chat ID [TG-04]")
             self._warning_logged = True
+
+    async def drain(self, timeout: float = 5.0) -> None:
+        """Wait for queue to be fully emptied up to timeout."""
+        if not self._enabled or self.queue.empty():
+            return
+        try:
+            await asyncio.wait_for(self.queue.join(), timeout=timeout)
+        except asyncio.TimeoutError:
+            logger.warning("Telegram queue drain timed out after %.1fs", timeout)
+
+    async def enqueue_emergency(self, details: str, event_type: str = "SYSTEM_ALERT") -> bool:
+        """Enqueue formatted emergency card [TG-01]."""
+        card = self.format_emergency_card(event_type=event_type, details=details)
+        return await self.enqueue(card)
 
     def format_card(self, title: str, body: str) -> str:
         """Simple HTML card formatting helper for legacy callers."""

@@ -1141,6 +1141,7 @@ class Book:
         if now is None:
             now = int(time.time())
         window_start = now - 86400
+        assert self.db.read_conn is not None
         async with self.db.read_conn.execute(
             "SELECT MAX(equity_usd) FROM equity_snapshots WHERE ts >= ?",
             (window_start,),
@@ -1182,6 +1183,7 @@ class Book:
 
     async def is_frozen(self) -> bool:
         """Check if trading desk is persistently frozen [CB-02]."""
+        assert self.db.read_conn is not None
         async with self.db.read_conn.execute(
             "SELECT value FROM system_state WHERE key = 'frozen_at'"
         ) as cur:
