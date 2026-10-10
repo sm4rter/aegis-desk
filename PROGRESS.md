@@ -43,14 +43,19 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
   - [x] M11: Alerts (`alerts/telegram.py`, `execution/telegram.py`, `tests/unit/test_m11_alerts.py`).
   - [x] M12: Supervisor & CLI (`main.py`, `execution/supervisor.py`, `tests/unit/test_m12_orchestration.py`).
   - [x] M13: Hardening (`check_traceability.py`, pinned deps, clean lints, documentation, type cleanliness).
-- [ ] Phase 5 — DB migration + parity
+- [x] Phase 5 — DB migration + parity (`scripts/migrate_db_v1_to_v2.py`, `tests/parity/test_parity.py`, `migration/05_PARITY_REPORT.md`, `migration/CUTOVER.md`, `migration/ROLLBACK.md`, `SECURITY_FINDINGS.md`).
 - [ ] Phase 6 — handover
 
 ## Last gate result
-Milestone M13 passed: 404 pytest passing, 0 ruff errors/warnings, 0 mypy strict errors in 72 files, 95/95 traceability check passed, placeholder checks passed (`./scripts/verify_all.sh --quick` exits 0).
+Phase 5 passed: DB migration tested on synthetic and workspace DBs (preservation, idempotency, integrity check ok, rollback verified); parity suite passed (6 tests) with zero unexplained differences. Total tests: 413 passing, 0 ruff errors, 0 mypy strict errors in 72 files.
 
 ## Next action
-Phase 5 — DB migration scripts & parity testing (`scripts/migrate_db_v1_to_v2.py`, `migration/05_PARITY_REPORT.md`, `migration/CUTOVER.md`, `migration/ROLLBACK.md`).
+Phase 6 — Definition of Done & Handover:
+1. Run full `./scripts/verify_all.sh` (placeholders, ruff, format, mypy strict, secrets, traceability, compileall, pytest with coverage).
+2. Run `python migration/check_gap_matrix.py docs/BRIEF.md migration/gap_matrix.csv --final`.
+3. Validate operational entry points: `python main.py --paper --once` and `python main.py --selftest`.
+4. Tag commit `v2.0.0-paper`.
+5. Render final handover report.
 
 
 
