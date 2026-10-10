@@ -201,15 +201,17 @@ class SolanaRouteProvider:
             "swapMode": "ExactIn",
         }
 
+        base_url = self.config.jupiter_api_url.rstrip("/")
+        quote_url = base_url if base_url.endswith("/quote") else f"{base_url}/quote"
         try:
             data = await self.http_client.request_json(
                 provider="jupiter",
                 method="GET",
-                url=f"{self.config.jupiter_api_url.rstrip('/')}/quote",
+                url=quote_url,
                 params=params,
             )
         except Exception as e:
-            logger.warning(f"Jupiter quote failed via {self.config.jupiter_api_url}: {e}")
+            logger.warning(f"Jupiter quote failed via {quote_url}: {e}")
             return QuoteResult(
                 quote=None,
                 reason=OperationalReason.route_unavailable,

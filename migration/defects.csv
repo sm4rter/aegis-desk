@@ -1,5 +1,5 @@
 id,severity,file,lines,description,fix_milestone,status
-DEF-01,P0,execution/solana.py,80-115,Jupiter v6 quote URL is deprecated and will fail in production,M9,OPEN
+DEF-01,P0,execution/solana.py,80-115,Jupiter v6 quote URL is deprecated and will fail in production,M9,CLOSED
 DEF-02,P1,execution/supervisor.py,21-34,Supervisor uses time.time() directly violating domain trap T2 (un-injected clock),M12,OPEN
 DEF-03,P1,judge.py,254-271,Type comparison overlap in volume shape evaluation causing mypy errors,M7,CLOSED
 DEF-04,P1,security/holders.py,165,Function declared CheckResult returns Any causing mypy error,M5,CLOSED

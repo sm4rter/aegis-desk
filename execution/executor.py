@@ -56,6 +56,11 @@ class PaperExecutor:
             route_identity=request.approved_quote.route_identity,
         )
 
+    async def execute(self, request: ExecutionRequest) -> ExecutionResult:
+        """Execute trade by preparing synthetic signed payload and submitting."""
+        payload = await self.prepare_and_sign(request)
+        return await self.submit_signed(payload)
+
     async def submit_signed(self, payload: SignedPayload) -> ExecutionResult:
         """[[E-PAPER]] Simulate confirmed fill with simulated slippage and exact units."""
         req = self._pending_requests.pop(payload.intent_id, None)

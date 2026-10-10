@@ -38,7 +38,7 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
   - [x] M6: Social cocoon (`social/cocoon.py`, `social/providers.py`, `tests/unit/test_m6_social.py`).
   - [x] M7: Brain judge (`brain/judge.py`, `judge.py`, `tests/unit/test_m7_judge.py`).
   - [x] M8: Scoring & sizing (`scoring/picker.py`, `sizing.py`, `tests/unit/test_m8_scoring.py`).
-  - [ ] M9: Execution (`execution/broker.py`, `paper.py`, `jupiter.py`, `jito.py`, `evm_dex.py`)
+  - [x] M9: Execution (`execution/broker.py`, `execution/paper.py`, `execution/jupiter.py`, `execution/jito.py`, `execution/evm_dex.py`, `tests/unit/test_m9_execution.py`).
   - [ ] M10: Risk engine & breakers (`execution/risk_engine.py`, `breakers.py`)
   - [ ] M11: Alerts (`alerts/telegram.py`)
   - [ ] M12: Supervisor & CLI (`main.py`)
@@ -47,10 +47,10 @@ Mode: AUTONOMOUS. Legacy v1 docs moved to `docs/legacy/{PROGRESS,DECISIONS,BLOCK
 - [ ] Phase 6 — handover
 
 ## Last gate result
-Milestone M8 passed: 363 pytest passing, 0 ruff errors, placeholder checks passed.
+Milestone M9 passed: 368 pytest passing, 0 ruff errors, placeholder checks passed.
 
 ## Next action
-Phase 4: Milestone M9 (`execution/broker.py`, `jupiter.py`, `jito.py`, `evm_dex.py`, `DEF-01`).
+Phase 4: Milestone M10 (`execution/risk_engine.py`, `breakers.py`, [RISK-01..12], [CB-01..07]).
 
 
 

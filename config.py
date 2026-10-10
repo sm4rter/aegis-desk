@@ -337,7 +337,7 @@ class SolanaExecutionConfig(BaseModel):
     rpc_url: str = ""
     wallet_private_key: str = ""
     commitment: str = "confirmed"
-    jupiter_api_url: str = "https://quote-api.jup.ag/v6"
+    jupiter_api_url: str = "https://api.jup.ag/swap/v1"
     jupiter_api_key: str = ""
     jito_block_engine_url: str = "https://mainnet.block-engine.jito.wtf"
     entry_slippage_bps: int = Field(ge=0, le=10000)

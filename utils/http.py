@@ -61,3 +61,7 @@ class SharedHttpClient:
                 if attempt == max_retries:
                     raise TransientError(f"Request failed: {str(e)}")
                 await asyncio.sleep(calculate_backoff(attempt, initial=backoff_initial))
+
+
+HttpClient = SharedHttpClient
+
