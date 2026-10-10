@@ -18,6 +18,18 @@ import os
 import signal
 import sys
 from pathlib import Path
+
+# Auto-switch to .venv if invoked with system python < 3.11
+if sys.version_info < (3, 11):
+    _venv_py = Path(__file__).resolve().parent / ".venv" / "bin" / "python"
+    if _venv_py.exists() and _venv_py != Path(sys.executable):
+        os.execv(str(_venv_py), [str(_venv_py)] + sys.argv)
+    else:
+        sys.exit(
+            f"Error: AEGIS requires Python 3.11+. Running with: {sys.version.split()[0]}. "
+            f"Please run within your virtual environment: source .venv/bin/activate"
+        )
+
 from typing import Any, Sequence
 
 from alerts.telegram import TelegramAlerter
@@ -425,8 +437,20 @@ async def run_trading_desk(
                 supervisor.run_supervised("housekeeping", housekeeping_task, max_restarts=3)
             )
             tg.create_task(shutdown_watcher([t_scan, t_risk, t_eq, t_hk]))
-    except* asyncio.CancelledError:
-        pass
+    except BaseException as exc:
+        # Gracefully handle cancelled task groups without requiring Python 3.11 except* syntax
+        if isinstance(exc, asyncio.CancelledError):
+            pass
+        elif getattr(exc, "exceptions", None):
+            unhandled = [
+                e
+                for e in exc.exceptions  # type: ignore[attr-defined]
+                if not isinstance(e, asyncio.CancelledError)
+            ]
+            if unhandled:
+                raise
+        else:
+            raise
     finally:
         for sig in registered_signals:
             try:
