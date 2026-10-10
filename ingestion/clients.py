@@ -23,14 +23,20 @@ class GeckoTerminalClient:
         self.base_url = base_url.rstrip("/")
         self.user_agent = user_agent
 
-    async def get_pools(self, network: Network, page: int = 1) -> list[dict[str, Any]]:
+    async def get_pools(
+        self, network: Network, page: int = 1, include: str | None = "base_token"
+    ) -> list[dict[str, Any]]:
         if page < 1:
             raise ValueError("page must be greater than or equal to 1")
+
+        params: dict[str, Any] = {"page": page}
+        if include:
+            params["include"] = include
 
         payload = await self.http_client.request_json(
             "GET",
             f"{self.base_url}/networks/{network.value}/new_pools",
-            params={"page": page},
+            params=params,
             headers={"Accept": "application/json", "User-Agent": self.user_agent},
         )
         if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):

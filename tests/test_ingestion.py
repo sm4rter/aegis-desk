@@ -19,7 +19,7 @@ async def test_geckoterminal_client_fetches_requested_page() -> None:
     http_client.request_json.assert_awaited_once_with(
         "GET",
         "https://api.geckoterminal.com/api/v2/networks/solana/new_pools",
-        params={"page": 2},
+        params={"page": 2, "include": "base_token"},
         headers={"Accept": "application/json", "User-Agent": "aegis-desk/0.1"},
     )
 

@@ -93,6 +93,9 @@ class NormalizedToken(BaseModel):
     # Social
     social_handle: str | None = None
 
+    # Source flags [[S0-03]] [[S1-04]]
+    source_flags: list[str] = Field(default_factory=list)
+
     # Field-level source provenance
     source_provenance: dict[str, str] = Field(default_factory=dict)
 
@@ -156,15 +159,36 @@ class NormalizedToken(BaseModel):
                 "Missing or nonpositive price_usd", reason=Reason.data_unavailable
             )
 
+        source_flags: list[str] = []
         liquidity_usd = _to_float(data.get("liquidity_usd"))
+        if raw.secondary_payload:
+            sec_source = "dexscreener" if source == "geckoterminal" else "geckoterminal"
+            sec_data = _extract_provider_fields(raw.network, sec_source, raw.secondary_payload)
+            sec_liq = _to_float(sec_data.get("liquidity_usd"))
+            if (
+                liquidity_usd is not None
+                and sec_liq is not None
+                and liquidity_usd > 0
+                and sec_liq > 0
+            ):
+                ratio = max(liquidity_usd, sec_liq) / min(liquidity_usd, sec_liq)
+                if ratio > 3.0:
+                    source_flags.append("source_mismatch")
+                    liquidity_usd = min(liquidity_usd, sec_liq)
+
         if liquidity_usd is None or liquidity_usd < 0.0:
             raise NormalizationError(
                 "Missing or negative liquidity_usd", reason=Reason.data_unavailable
             )
 
         market_cap_usd = _to_float(data.get("market_cap_usd"))
-        if market_cap_usd is None:
+        if market_cap_usd is not None and market_cap_usd > 0.0:
+            source_flags.append("market_cap")
+        else:
             market_cap_usd = _to_float(data.get("fdv_usd"))
+            if market_cap_usd is not None and market_cap_usd > 0.0:
+                source_flags.append("fdv")
+
         if market_cap_usd is None or market_cap_usd < 0.0:
             raise NormalizationError(
                 "Missing market_cap_usd and fdv_usd", reason=Reason.data_unavailable
@@ -264,6 +288,7 @@ class NormalizedToken(BaseModel):
             buy_sell_imbalance_1h=imb_1h,
             buy_sell_imbalance_24h=imb_24h,
             social_handle=data.get("social_handle"),
+            source_flags=source_flags,
             source_provenance=prov,
         )
 

@@ -1,5 +1,6 @@
 """Stage 0 market discovery from GeckoTerminal and DEX Screener per SPEC §7.1."""
 
+import asyncio
 import logging
 from collections.abc import Sequence
 from typing import Any, Protocol
@@ -51,11 +52,9 @@ class MarketDiscovery:
         self.networks = tuple(dict.fromkeys(Network(name) for name in config.runtime.networks))
         self.last_provider_failures = 0
 
-    async def discover(self) -> list[RawPool]:
-        now = self.clock.now()
+    async def _discover_gecko(self, now: int) -> tuple[list[RawPool], int]:
         pools: list[RawPool] = []
         failures = 0
-
         for network in self.networks:
             pages = self.config.ingestion.new_pools_pages.get(network.value, 0)
             for page in range(1, pages + 1):
@@ -79,13 +78,18 @@ class MarketDiscovery:
                     )
                     for record in records
                 )
+        return pools, failures
 
-        dex_pools, dex_failures = await self._discover_dexscreener(now)
-        pools.extend(dex_pools)
-        failures += dex_failures
+    async def discover(self) -> list[RawPool]:
+        now = self.clock.now()
 
-        self.last_provider_failures = failures
-        return pools
+        (gecko_pools, gecko_failures), (dex_pools, dex_failures) = await asyncio.gather(
+            self._discover_gecko(now),
+            self._discover_dexscreener(now),
+        )
+
+        self.last_provider_failures = gecko_failures + dex_failures
+        return gecko_pools + dex_pools
 
     async def _discover_dexscreener(self, now: int) -> tuple[list[RawPool], int]:
         try:

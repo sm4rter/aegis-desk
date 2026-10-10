@@ -740,9 +740,21 @@ class Book:
                 raise
 
     async def benched_among(
-        self, addresses: list[str], network: str, now: int | None = None
+        self,
+        arg1: Any,
+        arg2: Any = None,
+        now: int | None = None,
     ) -> set[str]:
-        """[[B-ZERO-COST]] checks bench membership for a whole batch with ONE SQL query."""
+        """[[B-ZERO-COST]] checks bench membership for a whole batch with ONE SQL query.
+        Accepts either (network, addresses) or (addresses, network).
+        """
+        if isinstance(arg1, (list, tuple, set)):
+            addresses = list(arg1)
+            network = str(arg2.value if hasattr(arg2, "value") else (arg2 or ""))
+        else:
+            network = str(arg1.value if hasattr(arg1, "value") else (arg1 or ""))
+            addresses = list(arg2 or [])
+
         if not addresses:
             return set()
 
@@ -756,12 +768,20 @@ class Book:
 
         placeholders = ",".join(["?"] * len(lookup_addresses))
 
-        query = (
-            f"SELECT token_address FROM bench WHERE network = ? "
-            f"AND token_address IN ({placeholders}) AND until_timestamp > ?"
-        )
+        if network:
+            query = (
+                f"SELECT token_address FROM bench WHERE (network = ? OR network IS NULL) "
+                f"AND token_address IN ({placeholders}) AND until_timestamp > ?"
+            )
+            params = [network] + lookup_addresses + [now]
+        else:
+            query = (
+                f"SELECT token_address FROM bench WHERE "
+                f"token_address IN ({placeholders}) AND until_timestamp > ?"
+            )
+            params = lookup_addresses + [now]
 
-        async with self.db.read_conn.execute(query, [network] + lookup_addresses + [now]) as cursor:
+        async with self.db.read_conn.execute(query, params) as cursor:
             rows = await cursor.fetchall()
 
         # Return in original casing if EVM
