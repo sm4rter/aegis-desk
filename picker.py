@@ -99,6 +99,7 @@ class Picker:
     def pick(self, candidates: Sequence[Candidate]) -> Candidate | None:
         valid = [c for c in candidates if c.composite >= self.config.min_composite]
         if not valid:
+            print("NO PRIME SETUP. STANDING DOWN.")
             logger.info("NO PRIME SETUP. STANDING DOWN.")
             return None
 
