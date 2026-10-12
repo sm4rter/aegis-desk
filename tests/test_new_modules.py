@@ -70,6 +70,29 @@ async def test_paper_feed_non_stable_quote_uses_token_price() -> None:
 
 
 @pytest.mark.asyncio
+async def test_paper_feed_native_quote_derives_native_usd_from_price_native() -> None:
+    # DexScreener omits quoteTokenPriceUsd for native-quoted pools (TOKEN/SOL);
+    # the feed must derive it as priceUsd / priceNative instead of failing closed.
+    client = AsyncMock()
+    client.get_token_pairs = AsyncMock(
+        return_value=[
+            {
+                "priceUsd": "0.000003314",
+                "priceNative": "0.0000000221",
+                "liquidity": {"usd": "360601.82"},
+                "quoteToken": {"symbol": "SOL"},
+                "quoteTokenPriceUsd": None,
+            }
+        ]
+    )
+    res = await DexScreenerPaperPriceFeed(client).mark(_Target(Network.solana, "tok"))
+    assert res.mark is not None
+    expected = Decimal("0.000003314") / Decimal("0.0000000221")
+    assert res.mark.native_usd == expected  # ~$150 per SOL
+    assert res.mark.price == Decimal("0.000003314")
+
+
+@pytest.mark.asyncio
 async def test_paper_feed_fails_closed() -> None:
     client = AsyncMock()
     client.get_token_pairs = AsyncMock(side_effect=TransientError("boom"))

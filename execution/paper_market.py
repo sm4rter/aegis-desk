@@ -98,6 +98,13 @@ class DexScreenerPaperPriceFeed:
             native_usd = Decimal("1")
         else:
             native_usd = _decimal(best.get("quoteTokenPriceUsd"))
+            if native_usd is None:
+                # DexScreener token-pairs omits quoteTokenPriceUsd for native-quoted
+                # pools (TOKEN/SOL, TOKEN/WETH, TOKEN/BNB). Derive the quote asset's
+                # USD price from the pair itself: priceUsd / priceNative.
+                price_native = _decimal(best.get("priceNative"))
+                if price is not None and price_native is not None and price_native > 0:
+                    native_usd = price / price_native
         if price is None or liquidity is None or native_usd is None:
             return MarketResult(reason=OperationalReason.stale_price, transient=True)
 

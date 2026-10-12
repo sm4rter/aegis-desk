@@ -37,7 +37,7 @@
   },
   "G7_Operational_CLI": {
     "passed": true,
-    "output": "{\"timestamp\": 1791836481, \"level\": \"WARNING\", \"logger\": \"alerts.telegram\", \"message\": \"Telegram alerts disabled: missing bot token or chat ID [TG-04]\", \"module\": \"telegram\", \"lineno\": 80}\n{\n  \"selftest\": {\n    \"config\": {\n      \"status\": \"ok\",\n      \"paper_trading\": true\n    },\n    \"database\": {\n      \"status\": \"ok\",\n      \"path\": \"desk.db\"\n    },\n    \"apis\": {\n      \"status\": \"skipped\",\n      \"detail\": \"Offline mode\"\n    },\n    \"rpc\": {\n      \"status\": \"skipped\",\n      \"detail\": \"Offline mode\"\n"
+    "output": "{\"timestamp\": 1791838352, \"level\": \"WARNING\", \"logger\": \"alerts.telegram\", \"message\": \"Telegram alerts disabled: missing bot token or chat ID [TG-04]\", \"module\": \"telegram\", \"lineno\": 80}\n{\n  \"selftest\": {\n    \"config\": {\n      \"status\": \"ok\",\n      \"paper_trading\": true\n    },\n    \"database\": {\n      \"status\": \"ok\",\n      \"path\": \"desk.db\"\n    },\n    \"apis\": {\n      \"status\": \"skipped\",\n      \"detail\": \"Offline mode\"\n    },\n    \"rpc\": {\n      \"status\": \"skipped\",\n      \"detail\": \"Offline mode\"\n"
   },
   "G7_Operational_Tests": {
     "passed": true,
