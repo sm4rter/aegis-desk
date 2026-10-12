@@ -186,8 +186,9 @@ CREATE TABLE IF NOT EXISTS order_intents (
 
 
 class Database:
-    def __init__(self, db_path: str):
+    def __init__(self, db_path: str, busy_timeout_ms: int = 5000) -> None:
         self.db_path = db_path
+        self.busy_timeout_ms = busy_timeout_ms
         self.write_lock = asyncio.Lock()
         self.write_conn: aiosqlite.Connection | None = None
         self.read_conn: aiosqlite.Connection | None = None
@@ -196,7 +197,7 @@ class Database:
         await conn.execute("PRAGMA journal_mode=WAL")
         await conn.execute("PRAGMA synchronous=NORMAL")
         await conn.execute("PRAGMA foreign_keys=ON")
-        await conn.execute("PRAGMA busy_timeout=5000")
+        await conn.execute(f"PRAGMA busy_timeout={int(self.busy_timeout_ms)}")
         await conn.commit()
 
     async def init(self) -> None:

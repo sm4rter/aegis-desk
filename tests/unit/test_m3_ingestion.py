@@ -24,9 +24,14 @@ QUOTE_SOL = "So11111111111111111111111111111111111111112"
 
 
 def _make_config() -> AppConfig:
-    return load_config(
+    base = load_config(
         Path(__file__).resolve().parents[2] / "config.yaml",
         env={"PAPER_TRADING": "true"},
+    )
+    return base.model_copy(
+        update={
+            "runtime": base.runtime.model_copy(update={"secondary_every_n_cycles": 1}),
+        }
     )
 
 
@@ -73,6 +78,7 @@ async def test_s0_01_geckoterminal_query_shape_and_parsing() -> None:
 
     # Verify query includes include=base_token
     http_client.request_json.assert_awaited_once_with(
+        "geckoterminal",
         "GET",
         "https://api.geckoterminal.com/api/v2/networks/solana/new_pools",
         params={"page": 1, "include": "base_token"},
@@ -133,9 +139,9 @@ async def test_s0_02_dexscreener_concurrent_batch_hydration() -> None:
     # Exactly 2 hydration calls were made with <= 30 addresses each
     assert http_client.request_json.await_count == 3
     calls = http_client.request_json.await_args_list
-    assert calls[0].args[1].endswith("/token-profiles/latest/v1")
-    assert "/tokens/v1/solana/" in calls[1].args[1]
-    assert "/tokens/v1/solana/" in calls[2].args[1]
+    assert calls[0].args[2].endswith("/token-profiles/latest/v1")
+    assert "/tokens/v1/solana/" in calls[1].args[2]
+    assert "/tokens/v1/solana/" in calls[2].args[2]
 
 
 async def test_s0_03_merge_sources_liquidity_mismatch_flag() -> None:

@@ -63,43 +63,63 @@ class MarketDiscovery:
         self.dexscreener = dexscreener
         self.clock = clock or SystemClock()
         self.networks = tuple(dict.fromkeys(Network(name) for name in config.runtime.networks))
+        self.secondary_every_n_cycles = max(1, int(config.runtime.secondary_every_n_cycles))
+        self._cycle_count = 0
         self.last_provider_failures = 0
 
     async def _discover_gecko(self, now: int) -> tuple[list[RawPool], int]:
         pools: list[RawPool] = []
         failures = 0
+        include_trending = self.config.ingestion.include_trending_pools
+        include_top_volume = self.config.ingestion.include_top_volume_pools
         for network in self.networks:
             pages = self.config.ingestion.new_pools_pages.get(network.value, 0)
-            for page in range(1, pages + 1):
-                try:
-                    records = await self.gecko.get_pools(network, page)
-                except PROVIDER_ERRORS as exc:
-                    failures += 1
-                    logger.error(
-                        "GeckoTerminal request failed for network=%s page=%s: %s",
-                        network.value,
-                        page,
-                        exc,
+            fetchers: list[tuple[str, Any]] = [("new_pools", self.gecko.get_pools)]
+            if include_trending and hasattr(self.gecko, "get_trending_pools"):
+                fetchers.append(("trending_pools", self.gecko.get_trending_pools))
+            if include_top_volume and hasattr(self.gecko, "get_top_volume_pools"):
+                fetchers.append(("top_volume_pools", self.gecko.get_top_volume_pools))
+            for source_tag, fetcher in fetchers:
+                for page in range(1, pages + 1):
+                    try:
+                        records = await fetcher(network, page)
+                    except PROVIDER_ERRORS as exc:
+                        failures += 1
+                        logger.error(
+                            "GeckoTerminal %s request failed for network=%s page=%s: %s",
+                            source_tag,
+                            network.value,
+                            page,
+                            exc,
+                        )
+                        continue
+                    pools.extend(
+                        RawPool(
+                            network=network,
+                            source="geckoterminal",
+                            retrieval_ts=now,
+                            raw_payload={"data": record, "source_tag": source_tag},
+                        )
+                        for record in records
                     )
-                    continue
-                pools.extend(
-                    RawPool(
-                        network=network,
-                        source="geckoterminal",
-                        retrieval_ts=now,
-                        raw_payload={"data": record},
-                    )
-                    for record in records
-                )
         return pools, failures
 
     async def discover(self) -> list[RawPool]:
         now = self.clock.now()
+        self._cycle_count += 1
 
-        (gecko_pools, gecko_failures), (dex_pools, dex_failures) = await asyncio.gather(
-            self._discover_gecko(now),
-            self._discover_dexscreener(now),
-        )
+        tasks = [self._discover_gecko(now)]
+        # [[S0-CADENCE]] secondary networks (DexScreener) only every N cycles
+        include_secondary = self._cycle_count % self.secondary_every_n_cycles == 0
+        if include_secondary:
+            tasks.append(self._discover_dexscreener(now))
+
+        results = await asyncio.gather(*tasks)
+        gecko_pools, gecko_failures = results[0]
+        if include_secondary:
+            dex_pools, dex_failures = results[1]
+        else:
+            dex_pools, dex_failures = [], 0
 
         self.last_provider_failures = gecko_failures + dex_failures
         return gecko_pools + dex_pools

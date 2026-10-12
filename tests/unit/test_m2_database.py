@@ -316,7 +316,7 @@ async def test_db_06_compound_state_atomic_transactions(tmp_path: Path) -> None:
     assert pos is not None
     assert pos.tokens_held == 5.0
     assert pos.realized_usd == 100.0
-    assert pos.stage.value == "TP2_HIT"
+    assert str(getattr(pos.stage, "value", pos.stage)) == "TP2_HIT"
 
     # 3. Simulated failure during partial sell rolls back completely
     # Passing an impossible negative subtraction or invalid table shouldn't corrupt state

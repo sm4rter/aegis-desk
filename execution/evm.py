@@ -21,10 +21,10 @@ from eth_account import Account
 from eth_typing import ChecksumAddress
 from hexbytes import HexBytes
 from pydantic import BaseModel, ConfigDict
-from web3 import AsyncWeb3
+from web3 import AsyncHTTPProvider, AsyncWeb3
 from web3.middleware import ExtraDataToPOAMiddleware
 from web3.providers.async_base import AsyncBaseProvider
-from web3.types import RPCResponse
+from web3.types import RPCEndpoint, RPCResponse
 
 from config import EvmExecutionConfig, EvmNetworkConfig
 from models.contracts import (
@@ -41,6 +41,7 @@ from models.contracts import (
     QuoteResult,
     SignedPayload,
 )
+from utils.ratelimit import TokenBucket
 
 logger = logging.getLogger(__name__)
 
@@ -205,6 +206,63 @@ class EvmVerificationResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
     verified: bool
     reason: str = ""
+
+
+# Explicit EVM JSON-RPC rate-limit provider keys consumed from
+# http.rate_limits_per_minute. Named literally so [[C-CONFIG-USAGE]] can trace them.
+EVM_RPC_RATE_LIMIT_KEYS: dict[str, str] = {
+    "base": "base_rpc",
+    "bsc": "bsc_rpc",
+}
+
+
+def evm_rate_limit_provider(network: Network | str) -> str:
+    """Config key used for EVM JSON-RPC rate limiting (e.g. base_rpc, bsc_rpc)."""
+    name = str(getattr(network, "value", network)).lower()
+    return EVM_RPC_RATE_LIMIT_KEYS.get(name, f"{name}_rpc")
+
+
+class RateLimitedWeb3Provider(AsyncBaseProvider):
+    """[[S0-06]] Web3 provider wrapper that enforces http.rate_limits_per_minute.<network>_rpc."""
+
+    def __init__(
+        self,
+        inner: AsyncBaseProvider,
+        rate_per_minute: int,
+        provider_name: str,
+        clock: Any | None = None,
+    ) -> None:
+        super().__init__()
+        self.inner = inner
+        self.provider_name = provider_name
+        self.bucket = TokenBucket(rate_per_minute=rate_per_minute, clock=clock)
+
+    async def make_request(self, method: RPCEndpoint, params: Any) -> RPCResponse:
+        await self.bucket.acquire()
+        return await self.inner.make_request(method, params)
+
+    async def is_connected(self, show_traceback: bool = False) -> bool:
+        return await self.inner.is_connected(show_traceback=show_traceback)
+
+
+def build_evm_provider(
+    network: Network,
+    rpc_url: str,
+    rate_limits_per_minute: dict[str, int],
+    *,
+    private: bool = False,
+    private_rpc_url: str = "",
+) -> AsyncBaseProvider:
+    """Build an AsyncHTTPProvider wrapped in the configured EVM rate limiter."""
+    url = private_rpc_url if private and private_rpc_url else rpc_url
+    if not url:
+        raise ValueError(f"{network.value} RPC URL is not configured")
+    provider_name = evm_rate_limit_provider(network)
+    rate = rate_limits_per_minute.get(provider_name, 0)
+    inner = AsyncHTTPProvider(url)
+    if rate <= 0:
+        return inner
+    return RateLimitedWeb3Provider(inner, rate, provider_name)
 
 
 class FakeEvmRpcProvider(AsyncBaseProvider):

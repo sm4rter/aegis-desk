@@ -59,6 +59,19 @@ KNOWN_EXTENSIONS: set[int] = {
 }
 
 
+# Known AMM program authorities for Solana safety checks [[S2-SOL-KNOWN-AMM]]
+KNOWN_AMM_AUTHORITIES: set[str] = {
+    "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8",  # Raydium AMM
+    "whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc",  # Orca Whirlpool
+    "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK",  # Raydium CLMM
+    "Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB",  # Meteora pools
+    "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo",  # Meteora DLMM
+    "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",  # Jupiter v6
+    "6FJon3QE27qgPVggARueB22hLvoh22VzJpXv4rBEoSLF",  # Pump.fun
+    "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",  # PumpSwap
+}
+
+
 def decode_mint_account(
     data: bytes,
     owner_program: Pubkey,
@@ -218,6 +231,13 @@ class SolanaSecurityChecker:
     def __init__(self, rpc_client: Any, config: AppConfig) -> None:
         self.rpc = rpc_client
         self.config = config
+
+    def known_amm_authorities(self) -> set[str]:
+        configured = getattr(self.config.execution.solana, "known_amm_authorities", [])
+        return KNOWN_AMM_AUTHORITIES.union(configured)
+
+    def is_known_amm(self, authority: str) -> bool:
+        return authority in self.known_amm_authorities()
 
     async def check_mint(self, mint_pubkey: str) -> CheckResult:
         """Fetch and decode mint account on-chain."""

@@ -211,8 +211,8 @@ class DefaultRiskEngine:
                     evaluated=True,
                     transient=False,
                     action_taken="tp2",
-                    reason=ExitReason.manual_exit,
-                )  # or tp2 reason if it existed
+                    reason=ExitReason.take_profit_2,
+                )
 
         # check liquidity [[R-LIQUIDITY]]
         liq = mark.liquidity_usd

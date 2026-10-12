@@ -14,6 +14,7 @@ from models.contracts import (
 from models.schemas import NormalizedToken
 from security.evm import EvmSecurityChecker
 from security.holders import HoldersSecurityChecker
+from security.holders_provider import create_holders_provider
 from security.solana import SolanaSecurityChecker
 
 
@@ -63,7 +64,10 @@ class ChainSecurityChecker:
             else None
         )
         self.holders_checker = holders_checker or (
-            HoldersSecurityChecker(provider=None, config=config)
+            HoldersSecurityChecker(
+                provider=create_holders_provider(config, http_client),
+                config=config,
+            )
             if isinstance(config, AppConfig)
             else None
         )
@@ -126,6 +130,23 @@ class ChainSecurityChecker:
                 evidence=SecurityEvidence(sources=sources),
                 transient=True,
             )
+
+        # 0. Known AMM authority check [[S2-SOL-KNOWN-AMM]]
+        if hasattr(self.solana_checker, "is_known_amm"):
+            amm_ok = self.solana_checker.is_known_amm(token.dex_id or "")
+            if not amm_ok:
+                check_fail = CheckResult(
+                    passed=False,
+                    reason=Reason.unsupported_dex,
+                    transient=False,
+                    metrics={"dex_id": token.dex_id},
+                )
+                return SecurityResult(
+                    check=check_fail,
+                    token=token,
+                    evidence=SecurityEvidence(sources=sources, flags_found=["unknown_amm"]),
+                    transient=False,
+                )
 
         # 1. Mint & Token-2022 check
         mint_res = await self.solana_checker.check_mint(token.address)
@@ -213,6 +234,7 @@ class ChainSecurityChecker:
             network=token.network,
             contract_address=token.address,
             dex_id=token.dex_id,
+            router_address=getattr(token, "router_address", None),
         )
         raw_evidence["evm_check"] = evm_res.metrics
 

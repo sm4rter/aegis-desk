@@ -3,6 +3,7 @@
 import asyncio
 import html
 import logging
+import time
 from typing import Any
 
 from utils.http import HttpClient
@@ -45,16 +46,35 @@ class TelegramAlerter:
         max_queue: int = 100,
         rate_limit: float = 0.05,
         http_client: Any | None = None,
+        config: Any | None = None,
     ) -> None:
         self.bot_token = bot_token.strip()
         self.chat_id = chat_id.strip()
         self.is_paper = is_paper
+        telegram_cfg = getattr(getattr(config, "alerts", None), "telegram", None)
+        self.trailing_update_min_interval_seconds = 60.0
+        if telegram_cfg is not None:
+            max_queue = getattr(telegram_cfg, "queue_size", max_queue)
+            self.trailing_update_min_interval_seconds = float(
+                getattr(telegram_cfg, "trailing_update_min_interval_seconds", 60.0)
+            )
+        if config is not None:
+            rate = getattr(getattr(config, "http", None), "rate_limits_per_minute", {}).get(
+                "telegram"
+            )
+            if rate:
+                rate_limit = 60.0 / float(rate)
         self.rate_limit = rate_limit
         self.queue: asyncio.Queue[str] = asyncio.Queue(maxsize=max_queue)
-        self.http_client = http_client or HttpClient()
+        self.http_client = (
+            http_client or HttpClient.from_config(config)
+            if config
+            else (http_client or HttpClient())
+        )
         self.last_send = 0.0
         self._enabled = bool(self.bot_token and self.chat_id)
         self._worker_task: asyncio.Task[Any] | None = None
+        self._last_trailing_ts: dict[str, float] = {}
 
         if not self._enabled:
             logger.warning("Telegram alerts disabled: missing bot token or chat ID [TG-04]")
@@ -329,6 +349,15 @@ class TelegramAlerter:
                 break
             except Exception as exc:
                 logger.error("Error in Telegram drain loop: %s", exc)
+
+    async def enqueue_trailing_update(self, token_address: str, message: str) -> bool:
+        """Enqueue a trailing stop update, throttled by configured minimum interval."""
+        now = time.time()
+        last = self._last_trailing_ts.get(token_address, 0.0)
+        if now - last < self.trailing_update_min_interval_seconds:
+            return False
+        self._last_trailing_ts[token_address] = now
+        return await self.enqueue(message)
 
     async def _send_with_retry(self, message: str, max_retries: int = 3) -> None:
         """Send message handling 429 retry_after and backoff [TG-02]."""

@@ -204,10 +204,10 @@ def compute_effort_score(
             )
 
         raw_score = (
-            weights.get("domain", 2.0) * domain_comp
-            + weights.get("profile", 1.0) * profile_comp
-            + weights.get("cadence", 3.0) * cadence_comp
-            + weights.get("engagement", 4.0) * engagement_comp
+            weights["domain"] * domain_comp
+            + weights["profile"] * profile_comp
+            + weights["cadence"] * cadence_comp
+            + weights["engagement"] * engagement_comp
         )
         return round(min(10.0, max(0.0, raw_score)), 4)
 
@@ -237,10 +237,10 @@ def compute_effort_score(
                 min(1.0, observed_ratio / config.organic_engagement_ratio_target),
             )
 
-    w_domain = config.weights.get("domain", 0.0)
-    w_profile = config.weights.get("profile", 0.0)
-    w_cadence = config.weights.get("cadence", 0.0)
-    w_engagement = config.weights.get("engagement", 0.0)
+    w_domain = config.weights["domain"]
+    w_profile = config.weights["profile"]
+    w_cadence = config.weights["cadence"]
+    w_engagement = config.weights["engagement"]
 
     raw_score = (
         w_domain * domain_comp

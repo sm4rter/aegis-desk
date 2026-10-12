@@ -105,6 +105,7 @@ class ExitReason(str, Enum):
     breakeven_stop = "breakeven_stop"
     trailing_stop = "trailing_stop"
     moonbag_stop = "moonbag_stop"
+    take_profit_2 = "take_profit_2"
     time_stop = "time_stop"
     liquidity_collapse = "liquidity_collapse"
     emergency_security = "emergency_security"

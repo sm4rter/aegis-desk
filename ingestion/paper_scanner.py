@@ -225,7 +225,7 @@ async def run_paper_scanner(*, once: bool = False) -> None:
     config = load_paper_config()
     configure_paper_logging(config)
 
-    http_client = SharedHttpClient()
+    http_client = SharedHttpClient.from_config(config)
     await http_client.start()
     try:
         scanner = create_paper_scanner(config, http_client)

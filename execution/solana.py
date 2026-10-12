@@ -1,3 +1,4 @@
+import asyncio
 import base64
 import hashlib
 import logging
@@ -200,6 +201,9 @@ class SolanaRouteProvider:
             "slippageBps": str(request.slippage_bps),
             "swapMode": "ExactIn",
         }
+        headers = {"Accept": "application/json"}
+        if self.config.jupiter_api_key:
+            headers["x-api-key"] = self.config.jupiter_api_key
 
         base_url = self.config.jupiter_api_url.rstrip("/")
         quote_url = base_url if base_url.endswith("/quote") else f"{base_url}/quote"
@@ -209,6 +213,7 @@ class SolanaRouteProvider:
                 method="GET",
                 url=quote_url,
                 params=params,
+                headers=headers,
             )
         except Exception as e:
             logger.warning(f"Jupiter quote failed via {quote_url}: {e}")
@@ -282,12 +287,34 @@ class SolanaAdapter:
         config: SolanaExecutionConfig,
         keypair: Keypair,
         rpc_client: Any,
+        jito_client: Any | None = None,
+        http_client: Any | None = None,
     ) -> None:
         self.config = config
         self.keypair = keypair
         self.rpc_client = rpc_client
+        if jito_client is None and http_client is not None:
+            from execution.jito import JitoClient
+
+            jito_client = JitoClient(self.config.jito_block_engine_url, http_client)
+        self.jito_client = jito_client
         self._pending_requests: dict[str, ExecutionRequest] = {}
         self._consecutive_private_exit_failures: int = 0
+
+    def _confirmation_timeout_seconds(self, request: ExecutionRequest | None) -> float:
+        if request is not None and getattr(request, "is_emergency", False):
+            return float(self.config.emergency_confirm_timeout_seconds)
+        return float(self.config.confirm_timeout_seconds)
+
+    def jito_bundle_endpoint(self) -> str:
+        base = self.config.jito_block_engine_url.rstrip("/")
+        return f"{base}/api/v1/bundles"
+
+    def entry_attempts_exhausted(self, attempts: int) -> bool:
+        """[[E-SOL-RETRIES]] True once definitively failed/non-submitted entry attempts
+        reach config.max_entry_attempts. Ambiguous (post-send) results never count here.
+        """
+        return attempts >= int(self.config.max_entry_attempts)
 
     async def estimate_fees(self, cu_limit: int = 200_000) -> dict[str, Any]:
         """[[E-SOL-FEES]] Derive priority fees from RPC estimate percentile; cap at max_lamports.
@@ -480,7 +507,13 @@ class SolanaAdapter:
             # Jito private bundle submission
             try:
                 bundle_payload = [[b64_tx], {"encoding": "base64"}]
-                await self.rpc_client.send_bundle(bundle_payload)
+                if self.jito_client is not None:
+                    await self.jito_client.send_bundle(
+                        bundle_payload,
+                        endpoint=self.jito_bundle_endpoint(),
+                    )
+                else:
+                    await self.rpc_client.send_bundle(bundle_payload)
             except ConnectionError as ce:
                 # RPC-429 or network disconnect
                 logger.warning(f"Jito private submission rate-limited / failed: {ce}")
@@ -502,9 +535,13 @@ class SolanaAdapter:
                 )
 
         # 2. Confirmation polling & blockhash expiration check
+        timeout_seconds = self._confirmation_timeout_seconds(req)
         try:
-            status_resp = await self.rpc_client.get_signature_statuses(
-                [payload.tx_hash], search_transaction_history=True
+            status_resp = await asyncio.wait_for(
+                self.rpc_client.get_signature_statuses(
+                    [payload.tx_hash], search_transaction_history=True
+                ),
+                timeout=timeout_seconds,
             )
             block_height = await self.rpc_client.get_block_height()
             blockhash_info = await self.rpc_client.get_latest_blockhash()

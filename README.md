@@ -61,12 +61,19 @@ source .venv/bin/activate
 pip install -r requirements.txt
 pip install -r requirements-dev.txt
 
-# 3. Copy & configure environment variables
-cp config.yaml.example config.yaml # or use existing config.yaml
+# 3. Interactive credential onboarding
+python main.py setup
 
-# 4. Verify system readiness
-python main.py --selftest --offline
+# 4. See the full agent decision path without API keys
+python main.py demo
+
+# 5. Verify system readiness
+python main.py selfcheck
 ```
+
+`setup` writes a local `.env` with restrictive permissions. Secrets are masked during input and are not echoed back. If no LLM key is provided, `python main.py --paper` automatically runs demo mode instead of looping on `No judge configured`.
+
+For the full decision map, see [`docs/WALKTHROUGH.md`](docs/WALKTHROUGH.md).
 
 ---
 
@@ -91,6 +98,23 @@ python main.py --selftest --offline
 ---
 
 ## 4. Runbook & CLI Commands
+
+### Interactive Onboarding
+```bash
+python main.py setup
+```
+
+Configures:
+- OpenAI/OpenRouter/custom OpenAI-compatible judge credentials;
+- optional Telegram alerts;
+- optional private Solana/Base/BSC RPC endpoints.
+
+### Decision Walkthrough / Demo Mode
+```bash
+python main.py demo
+```
+
+Runs the real pipeline, sizing, book, paper broker, and risk engine against deterministic scripted data. It narrates every rejection, pick, entry, stop ratchet, TP2 partial exit, moonbag trail, and final trade close.
 
 ### Web Observability Dashboard
 Launch the real-time dark dashboard:

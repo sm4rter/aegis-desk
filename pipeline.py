@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from decimal import Decimal
 from typing import Any, Sequence
@@ -80,6 +81,8 @@ class Pipeline:
         self.circuit_breaker = circuit_breaker
         self.clock = clock or SystemClock()
         self.discovery_source = discovery_source
+        self._transient_failures: dict[tuple[str, str], int] = {}
+        self._transient_bench_count = max(1, int(config.runtime.transient_failure_bench_count))
 
     async def scan_once(self, pools: Sequence[RawPool] | None = None) -> ScanResult:
         """[[S0-CADENCE]] [[S0-LOCK]] [[S0-BENCH]] [[S0-DEDUP]] [[S0-BUDGET]] Scan once across
@@ -173,34 +176,49 @@ class Pipeline:
         ranked = ranked[: self.config.runtime.max_candidates_per_cycle]
 
         candidates: list[Candidate] = []
-        for token in ranked:
-            # Stage 2b: on-chain and provider security; the checker may enrich the token
-            sec_res = await security_checker.check(token)
-            if not sec_res.check.passed or sec_res.token is None:
-                continue
-            token = sec_res.token
+        sem = asyncio.Semaphore(max(1, int(self.config.runtime.rpc_concurrency)))
 
-            # Stage 3: social. An absent provider is unverified, not a failure.
-            social_res = None
-            if self.social_provider is not None:
-                social_res = await self.social_provider.inspect(token)
-                if not social_res.check.passed:
-                    continue
+        async def process(token: NormalizedToken) -> Candidate | None:
+            key = (token.network.value, token.address)
+            async with sem:
+                # Stage 2b: on-chain and provider security; the checker may enrich the token
+                sec_res = await security_checker.check(token)
+                if not sec_res.check.passed or sec_res.token is None:
+                    await self._record_transient(key, sec_res.transient, token, now)
+                    return None
+                token = sec_res.token
 
-            # Stage 4: judge
-            judge_res = await judge.evaluate(token, social_res)
-            if not judge_res.check.passed or judge_res.verdict is None:
-                continue
+                # Stage 3: social. An absent provider is unverified, not a failure.
+                social_res = None
+                if self.social_provider is not None:
+                    social_res = await self.social_provider.inspect(token)
+                    if not social_res.check.passed:
+                        await self._record_transient(
+                            key, getattr(social_res, "transient", False), token, now
+                        )
+                        return None
 
-            # Stage 5: scoring
-            candidates.append(
-                self.picker.score(
+                # Stage 4: judge
+                judge_res = await judge.evaluate(token, social_res)
+                if not judge_res.check.passed or judge_res.verdict is None:
+                    await self._record_transient(
+                        key, getattr(judge_res, "transient", False), token, now
+                    )
+                    return None
+
+                # Success resets the transient counter
+                self._transient_failures.pop(key, None)
+
+                # Stage 5: scoring
+                return self.picker.score(
                     token=token,
                     social=social_res,
                     verdict=judge_res.verdict,
                     evidence_ts=now,
                 )
-            )
+
+        results = await asyncio.gather(*(process(t) for t in ranked))
+        candidates = [c for c in results if c is not None]
 
         # Pick best
         winner = self.picker.pick(candidates)
@@ -212,6 +230,35 @@ class Pipeline:
             entered=False,
             summary={"status": "candidate_found", "composite": winner.composite},
         )
+
+    async def _record_transient(
+        self,
+        key: tuple[str, str],
+        transient: bool,
+        token: NormalizedToken,
+        now: int,
+    ) -> None:
+        """[[C-TRANSIENT]] Count transient failures and bench after configured threshold."""
+        if not transient:
+            self._transient_failures.pop(key, None)
+            return
+        count = self._transient_failures.get(key, 0) + 1
+        self._transient_failures[key] = count
+        if count >= self._transient_bench_count:
+            await self.book.bench_token(
+                address=token.address,
+                ticker=token.ticker,
+                network=token.network,
+                reason="data_unavailable",
+                now=now,
+            )
+            self._transient_failures.pop(key, None)
+            logger.info(
+                "Benched %s %s after %d consecutive transient failures",
+                token.network.value,
+                token.address,
+                count,
+            )
 
     async def enter(self, candidate: Candidate) -> ExecutionResult:
         """[[I-OWNERSHIP]] [[E-RESERVE]] [[E-INTENT]] [[E-EXECUTOR]]

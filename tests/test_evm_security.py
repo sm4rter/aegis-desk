@@ -323,7 +323,7 @@ async def test_evm_checker_combined_and_contradiction(config: AppConfig) -> None
 
     # Contradiction: GoPlus says clean, Honeypot.is says honeypot
     # Most restrictive finding is honeypot
-    async def mock_request_json(method: str, url: str) -> dict[str, Any]:
+    async def mock_request_json(provider: str, method: str, url: str) -> dict[str, Any]:
         if "gopluslabs" in url:
             return {
                 "code": 1,

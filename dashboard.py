@@ -398,7 +398,7 @@ async def run_dashboard(host: str = "127.0.0.1", port: int = 8765) -> None:
     config = load_paper_config()
     configure_paper_logging(config)
 
-    http_client = SharedHttpClient()
+    http_client = SharedHttpClient.from_config(config)
     await http_client.start()
     runner: web.AppRunner | None = None
     loop = asyncio.get_running_loop()

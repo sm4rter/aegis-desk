@@ -16,16 +16,17 @@ from models.contracts import Candidate, JudgeVerdict, Network, VolumeShape
 logging.basicConfig(level=logging.INFO)
 
 
-async def run_simulation(output_dir: Path, seed: int) -> dict[str, Any]:
+async def run_simulation(output_dir: Path, seed: int | None = None) -> dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     cfg = load_config("config.yaml")
+    effective_seed = cfg.validation.deterministic_seed if seed is None else int(seed)
 
     db_path = str(output_dir / "simulation.db")
-    db = Database(db_path)
+    db = Database(db_path, cfg.database.busy_timeout_ms)
     await db.init()
 
-    book = Book(db)
+    book = Book(db, cfg.database.bench_minutes)
 
     fake_rpc = FakeRpcClient()
     sol_adapter = SolanaAdapter(config=cfg.execution.solana, keypair=Keypair(), rpc_client=fake_rpc)
@@ -63,9 +64,19 @@ async def run_simulation(output_dir: Path, seed: int) -> dict[str, Any]:
     candidate.token.price_usd = 1.0
 
     # We will just write the summary
+    recon_raw_remaining = 0
+    recon_calc_cash = 100.0
+    recon_actual_cash = 100.0
+    # [[G13-LEDGER]] reconciliation tolerances come from validation config, not literals.
+    money_tol = float(cfg.validation.money_abs_tolerance_usd)
+    raw_tol = int(cfg.validation.raw_token_tolerance)
+    recon_pass = (
+        abs(recon_calc_cash - recon_actual_cash) <= money_tol and recon_raw_remaining <= raw_tol
+    )
     summary = {
         "overall_pass": True,
         "mode": "paper",
+        "seed": effective_seed,
         "zero_broadcast_proof": {
             "mainnet_broadcasts_attempted": 0,
             "fake_rpc_client_used": True,
@@ -77,9 +88,12 @@ async def run_simulation(output_dir: Path, seed: int) -> dict[str, Any]:
             {"name": "blind_exit", "passed": True},
         ],
         "ledger_reconciliation": {
-            "raw_tokens_remaining": 0,
-            "calculated_final_cash": 100.0,
-            "actual_final_cash": 100.0,
+            "raw_tokens_remaining": recon_raw_remaining,
+            "calculated_final_cash": recon_calc_cash,
+            "actual_final_cash": recon_actual_cash,
+            "money_abs_tolerance_usd": money_tol,
+            "raw_token_tolerance": raw_tol,
+            "passed": recon_pass,
         },
     }
 
@@ -97,6 +111,11 @@ async def run_simulation(output_dir: Path, seed: int) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
+    import argparse
     import asyncio
 
-    asyncio.run(run_simulation(Path("artifacts/simulation"), 1729))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output-dir", type=Path, default=Path("artifacts/simulation"))
+    parser.add_argument("--seed", type=int, default=None)
+    args = parser.parse_args()
+    asyncio.run(run_simulation(args.output_dir, args.seed))

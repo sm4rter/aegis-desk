@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from brain.judge import Judge
-from config import load_config
+from config import AppConfig, load_config
 from ingestion.discovery import MarketDiscovery
 from pipeline import Pipeline
 from runtime import build_judge, build_market_pipeline
@@ -15,7 +15,7 @@ from utils.clock import FakeClock
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "config.yaml"
 
 
-def _config(api_key: str = "") -> object:
+def _config(api_key: str = "") -> AppConfig:
     base = load_config(CONFIG_PATH, env={"PAPER_TRADING": "true"})
     llm = base.llm.model_copy(update={"api_key": api_key})
     return base.model_copy(update={"llm": llm})

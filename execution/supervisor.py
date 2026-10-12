@@ -19,9 +19,25 @@ class Supervisor:
         self,
         clock: Optional[Clock] = None,
         alerter: Optional[Any] = None,
+        config: Any | None = None,
     ) -> None:
         self.clock: Clock = clock or SystemClock()
         self.alerter = alerter
+        self.config = config
+        runtime_cfg = getattr(config, "runtime", None) if config is not None else None
+        self.watchdog_stale_seconds = float(getattr(runtime_cfg, "watchdog_stale_seconds", 20.0))
+        self.housekeeping_interval_seconds = float(
+            getattr(runtime_cfg, "housekeeping_interval_seconds", 3600.0)
+        )
+        self.snapshot_interval_seconds = float(
+            getattr(runtime_cfg, "snapshot_interval_seconds", 60.0)
+        )
+        self.shutdown_grace_seconds = float(getattr(runtime_cfg, "shutdown_grace_seconds", 30.0))
+        self.exit_on_shutdown = bool(getattr(runtime_cfg, "exit_on_shutdown", True))
+        self.transient_failure_bench_count = int(
+            getattr(runtime_cfg, "transient_failure_bench_count", 3)
+        )
+        self.reset_circuit_ack = str(getattr(runtime_cfg, "reset_circuit_ack", "RISK_REVIEWED"))
         self.tasks: List[Coroutine[Any, Any, Any]] = []
         self.heartbeats: Dict[str, float] = {}
         self.benches: Dict[str, float] = {}
@@ -39,11 +55,12 @@ class Supervisor:
         """Record heartbeat using injected clock."""
         self.heartbeats[task_id] = self.clock.monotonic()
 
-    def is_alive(self, task_id: str, timeout: float = 5.0) -> bool:
+    def is_alive(self, task_id: str, timeout: float | None = None) -> bool:
         """Check liveness against timeout using injected clock."""
+        effective_timeout = self.watchdog_stale_seconds if timeout is None else timeout
         if task_id not in self.heartbeats:
             return False
-        return (self.clock.monotonic() - self.heartbeats[task_id]) <= timeout
+        return (self.clock.monotonic() - self.heartbeats[task_id]) <= effective_timeout
 
     def add_bench(self, name: str, expiry: float) -> None:
         self.benches[name] = expiry

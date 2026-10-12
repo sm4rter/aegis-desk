@@ -148,7 +148,7 @@ class HttpJsonSocialProvider:
                 else:
                     payload = {}
             elif hasattr(self.http_client, "request_json"):
-                payload = await self.http_client.request_json("GET", url, headers=headers)
+                payload = await self.http_client.request_json("social", "GET", url, headers=headers)
             else:
                 payload = {}
 

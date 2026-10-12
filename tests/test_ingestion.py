@@ -17,6 +17,7 @@ async def test_geckoterminal_client_fetches_requested_page() -> None:
     res = await client.get_pools(Network.solana, page=2)
     assert res == [pool]
     http_client.request_json.assert_awaited_once_with(
+        "geckoterminal",
         "GET",
         "https://api.geckoterminal.com/api/v2/networks/solana/new_pools",
         params={"page": 2, "include": "base_token"},
@@ -33,7 +34,7 @@ async def test_dexscreener_client_uses_profiles_endpoint() -> None:
     client = DexScreenerClient(http_client)
     assert await client.get_latest_profiles() == []
     assert (
-        http_client.request_json.await_args.args[1]
+        http_client.request_json.await_args.args[2]
         == "https://api.dexscreener.com/token-profiles/latest/v1"
     )
 

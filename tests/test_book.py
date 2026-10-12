@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from config import load_config
 from database.book import Book
 from database.db import Database
 
@@ -10,9 +11,11 @@ pytestmark = [pytest.mark.asyncio, pytest.mark.recovery]
 
 
 async def test_book_try_reserve_position(tmp_path: Path) -> None:
-    db = Database(str(tmp_path / "test.db"))
+    cfg = load_config("config.yaml", env={"PAPER_TRADING": "true"})
+    workers = cfg.validation.reservation_race_workers
+    db = Database(str(tmp_path / "test.db"), cfg.database.busy_timeout_ms)
     await db.init()
-    book = Book(db)
+    book = Book(db, cfg.database.bench_minutes)
 
     async def try_reserve() -> bool:
         return await book.try_reserve_position(
@@ -25,8 +28,8 @@ async def test_book_try_reserve_position(tmp_path: Path) -> None:
             trailing_stop_price=9.0,
         )
 
-    # Test: 20 concurrent asyncio.gather reservations -> exactly one True
-    results = await asyncio.gather(*(try_reserve() for _ in range(20)))
+    # Race validation.reservation_race_workers concurrent reservations -> exactly one True
+    results = await asyncio.gather(*(try_reserve() for _ in range(workers)))
     assert sum(results) == 1
 
     await db.close()

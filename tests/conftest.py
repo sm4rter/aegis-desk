@@ -1,12 +1,27 @@
+import os
 import socket
 
 import pytest
+
+from config import load_config
+
+
+def _live_tests_enabled() -> bool:
+    """Resolve the live-tests opt-in from config.validation.live_tests_env."""
+    try:
+        cfg = load_config("config.yaml", env={"PAPER_TRADING": "true"})
+        env_name = cfg.validation.live_tests_env
+    except Exception:
+        env_name = "AEGIS_LIVE_TESTS"
+    return os.environ.get(env_name, "") == "1"
 
 
 @pytest.fixture(autouse=True)
 def guard_network_sockets(monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> None:
     """Default-deny network guard ensuring build-time tests never make external connections."""
     if "live" in request.keywords:
+        if not _live_tests_enabled():
+            pytest.skip("live tests disabled (set the configured live_tests_env var to 1)")
         return
 
     orig_connect = socket.socket.connect

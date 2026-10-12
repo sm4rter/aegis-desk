@@ -125,8 +125,8 @@ async def test_solana_rpc_decodes_base64_account_data() -> None:
     account = await rpc.get_account_info(MINT)
 
     assert account == {"data": b"\x01\x02\x03", "owner": SPL_TOKEN_PROGRAM}
-    method, url = http.request_json.await_args.args[:2]
-    assert (method, url) == ("POST", "https://rpc.example.test")
+    provider, method, url = http.request_json.await_args.args[:3]
+    assert (provider, method, url) == ("solana_rpc", "POST", "https://rpc.example.test")
     assert http.request_json.await_args.kwargs["json"]["method"] == "getAccountInfo"
 
 

@@ -12,3 +12,5 @@ __pycache__/
 htmlcov/
 reviews/*.jsonl
 .DS_Store
+artifacts/simulation/
+artifacts/simulation_replay_*/

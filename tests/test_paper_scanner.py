@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from config import load_config
+from config import AppConfig, load_config
 from ingestion.clients import GeckoTerminalClient
 from ingestion.paper_scanner import PaperScanner, load_paper_config
 from models.contracts import Network
@@ -65,7 +65,7 @@ class FakePoolSource:
         return self.pages.get(page, [])
 
 
-def _solana_config():
+def _solana_config() -> AppConfig:
     config = load_config(
         Path(__file__).resolve().parents[1] / "config.yaml",
         env={"PAPER_TRADING": "true"},
@@ -131,7 +131,7 @@ async def test_paper_scanner_normalizes_filters_and_deduplicates() -> None:
 @pytest.mark.asyncio
 async def test_geckoterminal_response_shape_is_validated() -> None:
     class BadHttpClient:
-        async def request_json(self, method: str, url: str, **kwargs: Any) -> Any:
+        async def request_json(self, provider: str, method: str, url: str, **kwargs: Any) -> Any:
             return {"data": {"id": "not-a-list"}}
 
     client = GeckoTerminalClient(BadHttpClient())

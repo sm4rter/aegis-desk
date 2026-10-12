@@ -35,7 +35,9 @@ async def test_http_retry_5xx() -> None:
     try:
         client = SharedHttpClient()
         await client.start()
-        res = await client.request_json("GET", "http://localhost:8080/", backoff_initial=0.01)
+        res = await client.request_json(
+            "test", "GET", "http://localhost:8080/", backoff_initial=0.01
+        )
         assert res["ok"] is True
         assert call_count == 4
     finally:

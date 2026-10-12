@@ -420,7 +420,7 @@ async def test_cb_02_reset_freeze_requires_confirmation_phrase(tmp_path: Path) -
     await db_check.close()
 
     # 2. Correct confirmation phrase clears freeze
-    res_ok = await run_reset_freeze(cfg, confirmation_phrase="I_CONFIRM_RESET_FREEZE")
+    res_ok = await run_reset_freeze(cfg, confirmation_phrase=cfg.runtime.reset_circuit_ack)
     assert res_ok is True
 
     # Verify freeze cleared

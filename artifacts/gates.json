@@ -13,22 +13,54 @@
   },
   "G1_Ruff_Format": {
     "passed": true,
-    "output": "124 files already formatted\n"
+    "output": "153 files already formatted\n"
   },
   "G2_Mypy": {
     "passed": true,
-    "output": "pyproject.toml: note: unused section(s): module = ['aioresponses.*', 'solana.*']\nSuccess: no issues found in 109 source files\n"
+    "output": "pyproject.toml: note: unused section(s): module = ['aioresponses.*', 'solana.*']\nSuccess: no issues found in 159 source files\n"
   },
   "G3_Pytest": {
     "passed": true,
-    "output": "........................................................................ [ 27%]\n........................................................................ [ 54%]\n........................................................................ [ 81%]\n..................................................                       [100%]\n=============================== warnings summary ===============================\n.venv/lib/python3.11/site-packages/web3/providers/legacy_websocket.py:24\n  /Users/johan/Documents/m"
+    "output": "........................................................................ [ 15%]\n........................................................................ [ 31%]\n........................................................................ [ 46%]\n........................................................................ [ 62%]\n........................................................................ [ 77%]\n........................................................................ [ 93%]\n...................."
   },
   "G4_CheckRepo": {
     "passed": true,
     "output": "G4 pass\n"
   },
   "G5_Recovery": {
-    "passed": false,
-    "output": "\n=============================== warnings summary ===============================\n.venv/lib/python3.11/site-packages/web3/providers/legacy_websocket.py:24\n  /Users/johan/Documents/moneybot/aegis_desk/.venv/lib/python3.11/site-packages/web3/providers/legacy_websocket.py:24: DeprecationWarning: websockets.client.connect is deprecated\n    from websockets.client import (\n\n.venv/lib/python3.11/site-packages/websockets/legacy/__init__.py:6\n  /Users/johan/Documents/moneybot/aegis_desk/.venv/lib/python3"
+    "passed": true,
+    "output": "......                                                                   [100%]\n=============================== warnings summary ===============================\n.venv/lib/python3.11/site-packages/web3/providers/legacy_websocket.py:24\n  /Users/johan/Documents/moneybot/aegis_desk/.venv/lib/python3.11/site-packages/web3/providers/legacy_websocket.py:24: DeprecationWarning: websockets.client.connect is deprecated\n    from websockets.client import (\n\n.venv/lib/python3.11/site-packages/websockets/lega"
+  },
+  "G6_Execution": {
+    "passed": true,
+    "output": "........................................                                 [100%]\n=============================== warnings summary ===============================\n.venv/lib/python3.11/site-packages/web3/providers/legacy_websocket.py:24\n  /Users/johan/Documents/moneybot/aegis_desk/.venv/lib/python3.11/site-packages/web3/providers/legacy_websocket.py:24: DeprecationWarning: websockets.client.connect is deprecated\n    from websockets.client import (\n\n.venv/lib/python3.11/site-packages/websockets/lega"
+  },
+  "G7_Operational_CLI": {
+    "passed": true,
+    "output": "{\"timestamp\": 1791836481, \"level\": \"WARNING\", \"logger\": \"alerts.telegram\", \"message\": \"Telegram alerts disabled: missing bot token or chat ID [TG-04]\", \"module\": \"telegram\", \"lineno\": 80}\n{\n  \"selftest\": {\n    \"config\": {\n      \"status\": \"ok\",\n      \"paper_trading\": true\n    },\n    \"database\": {\n      \"status\": \"ok\",\n      \"path\": \"desk.db\"\n    },\n    \"apis\": {\n      \"status\": \"skipped\",\n      \"detail\": \"Offline mode\"\n    },\n    \"rpc\": {\n      \"status\": \"skipped\",\n      \"detail\": \"Offline mode\"\n"
+  },
+  "G7_Operational_Tests": {
+    "passed": true,
+    "output": "................                                                         [100%]\n=============================== warnings summary ===============================\n.venv/lib/python3.11/site-packages/web3/providers/legacy_websocket.py:24\n  /Users/johan/Documents/moneybot/aegis_desk/.venv/lib/python3.11/site-packages/web3/providers/legacy_websocket.py:24: DeprecationWarning: websockets.client.connect is deprecated\n    from websockets.client import (\n\n.venv/lib/python3.11/site-packages/websockets/lega"
+  },
+  "G8_Simulate_Replay1": {
+    "passed": true,
+    "output": ""
+  },
+  "G8_Simulate_Replay2": {
+    "passed": true,
+    "output": ""
+  },
+  "G9_Traceability": {
+    "passed": true,
+    "output": "Traceability check PASSED: All 95 requirements covered or waived.\n"
+  },
+  "G10_ConfigUsage": {
+    "passed": true,
+    "output": "{\n  \"passed\": true,\n  \"leaf_count\": 210,\n  \"documented_count\": 210,\n  \"missing_docs\": [],\n  \"missing_source\": [],\n  \"missing_tests\": [],\n  \"stale_docs\": [],\n  \"source_map\": {\n    \"alerts.telegram.bot_token\": [\n      \"alerts/telegram.py\",\n      \"config.py\",\n      \"dashboard.py\",\n      \"main.py\"\n    ],\n    \"alerts.telegram.chat_id\": [\n      \"alerts/telegram.py\",\n      \"config.py\",\n      \"dashboard.py\",\n      \"main.py\"\n    ],\n    \"alerts.telegram.queue_size\": [\n      \"alerts/telegram.py\",\n      \"co"
+  },
+  "G11_Handoff": {
+    "passed": true,
+    "output": "G11 pass\n"
   }
 }

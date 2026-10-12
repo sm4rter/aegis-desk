@@ -5,25 +5,35 @@ from typing import Any, Protocol
 
 
 class JsonRequester(Protocol):
-    async def request_json(self, method: str, url: str, **kwargs: Any) -> Any: ...
+    async def request_json(self, provider: str, method: str, url: str, **kwargs: Any) -> Any: ...
 
 
 class SolanaJsonRpc:
     """Reads account data with getAccountInfo. It never signs or sends transactions."""
 
-    def __init__(self, http_client: JsonRequester, rpc_url: str) -> None:
+    def __init__(
+        self,
+        http_client: JsonRequester,
+        rpc_url: str,
+        commitment: str = "confirmed",
+    ) -> None:
         self.http_client = http_client
         self.rpc_url = rpc_url
+        self.commitment = commitment
 
     async def get_account_info(self, pubkey: str) -> dict[str, Any] | None:
         body = {
             "jsonrpc": "2.0",
             "id": 1,
             "method": "getAccountInfo",
-            "params": [pubkey, {"encoding": "base64", "commitment": "confirmed"}],
+            "params": [pubkey, {"encoding": "base64", "commitment": self.commitment}],
         }
         response = await self.http_client.request_json(
-            "POST", self.rpc_url, json=body, headers={"Accept": "application/json"}
+            "solana_rpc",
+            "POST",
+            self.rpc_url,
+            json=body,
+            headers={"Accept": "application/json"},
         )
         if not isinstance(response, dict) or "error" in response:
             raise ValueError("Solana RPC getAccountInfo returned an error")

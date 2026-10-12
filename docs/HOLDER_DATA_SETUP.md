@@ -27,15 +27,21 @@ I have **not** verified current prices or exact endpoint paths for either option
 
 Don't paste the key into chat, and don't commit it. The repo already ignores `.env`.
 
-Set the key in the shell that runs the app. The app doesn't read `.env` files yet.
+Run the onboarding wizard, or set the values directly in the local `.env` file:
 
 ```bash
-export HOLDERS_API_KEY="your-key-here"
-# Only if the provider needs a custom base URL:
-export HOLDERS_API_URL="https://provider.example.com"
+python main.py setup
 ```
 
-`config.yaml` reads these variables into `security.holders_api_key` and `security.holders_api_url`. The repo ignores `.env` files, so a `.env` file wouldn't be committed, but it wouldn't be loaded either.
+The wizard stores:
+
+```dotenv
+HOLDERS_PROVIDER=moralis
+HOLDERS_API_URL=https://provider.example.com
+HOLDERS_API_KEY=***
+```
+
+`main.py` loads `.env` before `config.yaml`, and `.env` is git-ignored. Do not paste the key into chat or commit it.
 
 ## Checklist
 

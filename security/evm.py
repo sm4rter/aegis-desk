@@ -12,6 +12,19 @@ CHAIN_IDS: dict[Network, int] = {
     Network.bsc: 56,
 }
 
+# Known AMM router authorities for EVM safety checks [[S2-EVM-ROUTE]]
+KNOWN_AMM_AUTHORITIES: dict[Network, set[str]] = {
+    Network.base: {
+        "0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24",
+        "0xbe6d8f0d05cc4ba1a6dd1ec14c26dca9dcaf8d52",
+        "0xcf77a3ba9c5c33c72e567d316643719b9aee44a5",
+    },
+    Network.bsc: {
+        "0x10ed43c718714eb63d5aa57b78b54704e256024e",
+        "0x13f4ea83d0bd40e75c8222255bc855a974568dd4",
+    },
+}
+
 SUPPORTED_EVM_DEXES: set[str] = {
     "uniswap_v2",
     "uniswap",
@@ -49,11 +62,13 @@ class EvmSecurityChecker:
             return CheckResult(passed=False, reason=Reason.data_unavailable)
 
         addr = contract_address.lower()
-        base_url = self.config.security.goplus_base_url.rstrip("/")
+        base_url = getattr(
+            self.config.security, "goplus_base_url", "https://api.gopluslabs.io/api/v1"
+        ).rstrip("/")
         url = f"{base_url}/token_security/{chain_id}?contract_addresses={addr}"
 
         try:
-            resp = await self.http.request_json("GET", url)
+            resp = await self.http.request_json("goplus", "GET", url)
         except Exception:
             return CheckResult(passed=False, reason=Reason.data_unavailable, transient=True)
 
@@ -106,11 +121,13 @@ class EvmSecurityChecker:
             return CheckResult(passed=False, reason=Reason.data_unavailable)
 
         addr = contract_address.lower()
-        base_url = self.config.security.honeypot_is_base_url.rstrip("/")
+        base_url = getattr(
+            self.config.security, "honeypot_is_base_url", "https://api.honeypot.is"
+        ).rstrip("/")
         url = f"{base_url}/v2/IsHoneypot?address={addr}&chainID={chain_id}"
 
         try:
-            resp = await self.http.request_json("GET", url)
+            resp = await self.http.request_json("honeypot_is", "GET", url)
         except Exception:
             return CheckResult(passed=False, reason=Reason.data_unavailable, transient=True)
 
@@ -163,14 +180,23 @@ class EvmSecurityChecker:
         network: Network,
         contract_address: str,
         dex_id: str | None = None,
+        router_address: str | None = None,
     ) -> CheckResult:
-        """Run full EVM security check: DEX support, GoPlus, Honeypot.is."""
+        """Run full EVM security check: DEX support, known AMM, GoPlus, Honeypot.is."""
         # [[S2-EVM-ROUTE]]
         if dex_id is not None and dex_id.lower() not in SUPPORTED_EVM_DEXES:
             return CheckResult(
                 passed=False,
                 reason=Reason.unsupported_dex,
                 metrics={"dex_id": dex_id},
+            )
+
+        known = KNOWN_AMM_AUTHORITIES.get(network, set())
+        if router_address is not None and router_address.lower() not in known:
+            return CheckResult(
+                passed=False,
+                reason=Reason.unsupported_dex,
+                metrics={"router_address": router_address},
             )
 
         goplus_res, hp_res = await asyncio.gather(

@@ -86,7 +86,9 @@ def _config(networks: tuple[str, ...] = ("solana",), batch: int = 30, pages: int
     )
     return base.model_copy(
         update={
-            "runtime": base.runtime.model_copy(update={"networks": list(networks)}),
+            "runtime": base.runtime.model_copy(
+                update={"networks": list(networks), "secondary_every_n_cycles": 1}
+            ),
             "ingestion": base.ingestion.model_copy(
                 update={
                     "new_pools_pages": {name: pages for name in networks},
@@ -231,6 +233,6 @@ async def test_dexscreener_client_builds_token_pair_url() -> None:
     await client.get_token_pairs("base", [TOKEN_A])
 
     assert (
-        http_client.request_json.await_args.args[1]
+        http_client.request_json.await_args.args[2]
         == f"https://api.dexscreener.com/tokens/v1/base/{TOKEN_A}"
     )

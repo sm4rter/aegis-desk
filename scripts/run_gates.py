@@ -3,6 +3,9 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
+
+import yaml
 
 
 def run_cmd(name: str, cmd: list[str], cwd: Path | None = None) -> tuple[bool, str]:
@@ -18,9 +21,18 @@ def run_cmd(name: str, cmd: list[str], cwd: Path | None = None) -> tuple[bool, s
     return True, res.stdout
 
 
-def main() -> None:
-    Path("artifacts").mkdir(exist_ok=True)
-    gates = [
+def build_gates(cfg: dict[str, Any]) -> list[tuple[str, list[str]]]:
+    """[[G13-REPLAY]] Build the ordered gate list from the validation config block.
+
+    Exposed as a pure function so the replay/coverage knobs are unit-testable
+    without spawning subprocesses.
+    """
+    validation = cfg.get("validation", {})
+    deterministic_seed = validation.get("deterministic_seed", 1729)
+    replay_runs = max(1, int(validation.get("replay_runs", 2)))
+    branch_coverage = bool(validation.get("branch_coverage", True))
+    coverage_fail_under = int(validation.get("coverage_fail_under", 90))
+    return [
         ("G0_Python", [sys.executable, "--version"]),
         ("G0_PipCheck", [sys.executable, "-m", "pip", "check"]),
         ("G1_Ruff_Check", ["./.venv/bin/ruff", "check", "."]),
@@ -38,6 +50,8 @@ def main() -> None:
                 "--cov=.",
                 "--cov-report=term-missing",
                 "--cov-report=json:artifacts/coverage.json",
+                *(["--cov-branch"] if branch_coverage else []),
+                f"--cov-fail-under={coverage_fail_under}",
             ],
         ),
         ("G4_CheckRepo", [sys.executable, "scripts/check_repo.py", "--json"]),
@@ -45,16 +59,19 @@ def main() -> None:
         ("G6_Execution", [sys.executable, "-m", "pytest", "-q", "-x", "-m", "execution_contract"]),
         ("G7_Operational_CLI", [sys.executable, "main.py", "selfcheck", "--offline", "--json"]),
         ("G7_Operational_Tests", [sys.executable, "-m", "pytest", "-q", "-x", "-m", "operational"]),
-        (
-            "G8_Simulate",
-            [
-                sys.executable,
-                "simulate.py",
-                "--output-dir",
-                "artifacts/simulation",
-                "--seed",
-                "1234",
-            ],
+        *(
+            (
+                f"G8_Simulate_Replay{i}",
+                [
+                    sys.executable,
+                    "simulate.py",
+                    "--output-dir",
+                    f"artifacts/simulation_replay_{i}",
+                    "--seed",
+                    str(deterministic_seed),
+                ],
+            )
+            for i in range(1, replay_runs + 1)
         ),
         (
             "G9_Traceability",
@@ -74,6 +91,12 @@ def main() -> None:
         ),
         ("G11_Handoff", [sys.executable, "scripts/check_handoff.py", "--json"]),
     ]
+
+
+def main() -> None:
+    Path("artifacts").mkdir(exist_ok=True)
+    cfg = yaml.safe_load(Path("config.yaml").read_text())
+    gates = build_gates(cfg)
 
     results = {}
     all_passed = True

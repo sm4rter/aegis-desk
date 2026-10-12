@@ -54,7 +54,11 @@ class JitoClient:
         self.block_engine_url = JITO_REGIONAL_ENDPOINTS[self._endpoint_index]
         return self.block_engine_url
 
-    async def send_bundle(self, b64_transactions: list[str]) -> str | None:
+    async def send_bundle(
+        self,
+        b64_transactions: list[str],
+        endpoint: str | None = None,
+    ) -> str | None:
         """Submits bundle to Jito block engine (at most 5 transactions per bundle).
         Private inclusion reduces exposure to sandwiching [GEN-11].
         """
@@ -72,7 +76,7 @@ class JitoClient:
             resp = await self.http_client.request_json(
                 provider="jito",
                 method="POST",
-                url=self.bundles_url,
+                url=endpoint or self.bundles_url,
                 json=payload,
             )
             res = resp.get("result") if isinstance(resp, dict) else None

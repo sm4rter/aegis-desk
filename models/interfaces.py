@@ -84,9 +84,11 @@ class Book(OrderJournal, Protocol):
         self,
         address: str,
         ticker: str,
-        network: Network,
-        reason: Reason,
-        category: BenchTier | None = None,
+        network: Network | str,
+        reason: Reason | str,
+        category: BenchTier | str | None = None,
+        minutes_override: int | None = None,
+        now: int | None = None,
     ) -> None: ...
     async def try_reserve_position(self, request: ReservationRequest) -> bool: ...
     async def prepare_intent(self, request: IntentRequest) -> OrderIntent: ...

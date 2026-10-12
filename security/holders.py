@@ -84,8 +84,10 @@ def calculate_holder_concentration(
     top10_amount = sum(sorted_balances[:10])
     top10_pct = (top10_amount / circulating_supply) * 100.0
 
-    top1_max = config.filters.holders.top1_max_pct
-    top10_max = config.filters.holders.top10_max_pct
+    holders_cfg = config.filters.holders
+    top1_max = holders_cfg.top1_max_pct
+    top10_max = holders_cfg.top10_max_pct
+    basis = holders_cfg.basis
 
     # [[S2-HOLDERS]] strictly < top1_max_pct and < top10_max_pct; equality rejects
     if top1_pct >= top1_max:
@@ -117,6 +119,7 @@ def calculate_holder_concentration(
             "top10_pct": top10_pct,
             "circulating_supply": circulating_supply,
             "holders_count": len(owner_balances),
+            "basis": basis,
         },
     )
 
@@ -133,6 +136,10 @@ class HoldersSecurityChecker:
     def __init__(self, provider: Any, config: AppConfig) -> None:
         self.provider = provider
         self.config = config
+        holders_cfg = config.filters.holders
+        self.top1_max_pct = holders_cfg.top1_max_pct
+        self.top10_max_pct = holders_cfg.top10_max_pct
+        self.basis = holders_cfg.basis
         self._cache: dict[tuple[Network, str], CachedHoldersResult] = {}
 
     async def check_holders(
@@ -159,6 +166,7 @@ class HoldersSecurityChecker:
             token_address=token_address,
             total_supply=total_supply,
             verified_amm_addresses=verified_amm_addresses,
+            basis=self.basis,
         )
         if not isinstance(res, CheckResult):
             raise TypeError(f"Provider returned {type(res)}, expected CheckResult")

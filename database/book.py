@@ -24,8 +24,13 @@ from models.schemas import Position, Trade
 
 
 class Book:
-    def __init__(self, db: Database):
+    DEFAULT_BENCH_MINUTES = {"permanent": 100000, "medium": 360, "floating": 25}
+
+    def __init__(self, db: Database, bench_minutes: dict[str, int] | None = None):
         self.db = db
+        self.bench_minutes = dict(self.DEFAULT_BENCH_MINUTES)
+        if bench_minutes:
+            self.bench_minutes.update({str(k): int(v) for k, v in bench_minutes.items()})
 
     async def get_position(self) -> Position | None:
         assert self.db.read_conn is not None
@@ -476,7 +481,7 @@ class Book:
                         UPDATE active_position
                         SET stage = 'RUNNING', entry_price = ?, size_usd = ?, tokens_held = ?,
                             tokens_held_raw = ?, fees_usd = fees_usd + ?, is_paper = ?,
-                            entry_tx = ?, updated_at = ?
+                            entry_tx = ?, pending_intent_id = NULL, updated_at = ?
                         WHERE id = 1
                         """,
                         (
@@ -509,11 +514,91 @@ class Book:
                         ),
                     )
 
+                elif fill.side == "SELL":
+                    # [[R-TP2]] [[R-STOP]] Apply a confirmed SELL fill to the open position:
+                    # decrement holdings, accrue realized proceeds/fees, clear the pending
+                    # intent so the risk engine can act again, and mark TP2 done once the
+                    # first partial take-profit fill lands.
+                    cursor_pos = await self.db.write_conn.execute(
+                        "SELECT tokens_held, tokens_held_raw, size_usd, stage "
+                        "FROM active_position WHERE id = 1"
+                    )
+                    pos_row = await cursor_pos.fetchone()
+                    if pos_row is not None:
+                        cur_tokens = float(pos_row[0] or 0.0)
+                        cur_raw = int(float(pos_row[1] or 0))
+                        cur_size = float(pos_row[2] or 0.0)
+                        remaining_tokens = max(0.0, cur_tokens - float(fill.tokens))
+                        remaining_raw = max(0, cur_raw - int(fill.tokens_raw))
+                        remaining_size = max(0.0, cur_size - float(fill.usd_value))
+                        new_stage = "EXITING" if remaining_raw <= 0 else "TP2_HIT"
+                        await self.db.write_conn.execute(
+                            """
+                            UPDATE active_position
+                            SET realized_usd = realized_usd + ?,
+                                realized_proceeds_usd = realized_proceeds_usd + ?,
+                                fees_usd = fees_usd + ?,
+                                tokens_held = ?,
+                                tokens_held_raw = ?,
+                                tp2_sold_raw = CAST(COALESCE(tp2_sold_raw, '0') AS INTEGER) + ?,
+                                size_usd = ?,
+                                tp2_completed = 1,
+                                stage = ?,
+                                pending_intent_id = NULL,
+                                updated_at = ?
+                            WHERE id = 1
+                            """,
+                            (
+                                fill.usd_value,
+                                fill.usd_value,
+                                fill.fees_usd,
+                                remaining_tokens,
+                                str(remaining_raw),
+                                int(fill.tokens_raw),
+                                remaining_size,
+                                new_stage,
+                                now,
+                            ),
+                        )
+                        await self.db.write_conn.execute(
+                            """
+                            INSERT INTO position_event (
+                                ts, kind, token_address, price, tokens, usd, tx, note,
+                                position_key, intent_id
+                            ) VALUES (?, 'SELL_FILL', ?, ?, ?, ?, ?, 'Confirmed SELL fill', ?, ?)
+                            """,
+                            (
+                                now,
+                                fill.token_address,
+                                fill.price_usd,
+                                fill.tokens,
+                                fill.usd_value,
+                                fill.tx_id,
+                                fill.position_key,
+                                intent_id,
+                            ),
+                        )
+
                 await self.db.write_conn.execute("COMMIT")
                 return True
             except Exception:
                 await self.db.write_conn.execute("ROLLBACK")
                 raise
+
+    async def get_intent(self, intent_id: int) -> OrderIntent | None:
+        """Read a durable order intent by id (used by the exit executor)."""
+        assert self.db.read_conn is not None
+        async with self.db.read_conn.execute(
+            "SELECT * FROM order_intent WHERE id = ?", (intent_id,)
+        ) as cursor:
+            row = await cursor.fetchone()
+            if not row:
+                return None
+            columns = [desc[0] for desc in cursor.description]
+            data = dict(zip(columns, row))
+            data["network"] = Network(data["network"])
+            allowed = set(OrderIntent.model_fields)
+            return OrderIntent(**{k: v for k, v in data.items() if k in allowed})
 
     async def journal(self, entry: CandidateDecision) -> None:
         """Persist scanner decision journal."""
@@ -565,42 +650,43 @@ class Book:
             else (str(category) if category is not None else None)
         )
 
-        reasons_map = {
-            "honeypot": ("permanent", 100000),
-            "authority_not_renounced": ("permanent", 100000),
-            "top_wallet_rug": ("permanent", 100000),
-            "dev_dump_history": ("permanent", 100000),
-            "sell_tax_detected": ("permanent", 100000),
-            "buy_tax_high": ("permanent", 100000),
-            "transfer_restriction": ("permanent", 100000),
-            "token_2022_risk": ("permanent", 100000),
-            "age_too_old": ("permanent", 100000),
-            "exit_loss": ("permanent", 100000),
-            "recycled_account": ("medium", 360),
-            "fake_socials": ("medium", 360),
-            "bot_farm": ("medium", 360),
-            "wash_trading": ("medium", 360),
-            "exit_profit": ("medium", 360),
-            "shape_weak": ("floating", 25),
-            "momentum_spent": ("floating", 25),
-            "low_liquidity": ("floating", 25),
-            "age_out_of_bounds": ("floating", 25),
-            "llm_reject": ("floating", 25),
-            "low_volume": ("floating", 25),
-            "mcap_out_of_bounds": ("floating", 25),
-            "low_activity": ("floating", 25),
-            "sell_side_risk": ("floating", 25),
-            "unsupported_dex": ("floating", 25),
-            "data_unavailable": ("floating", 25),
+        tier_map = {
+            "honeypot": "permanent",
+            "authority_not_renounced": "permanent",
+            "top_wallet_rug": "permanent",
+            "dev_dump_history": "permanent",
+            "sell_tax_detected": "permanent",
+            "buy_tax_high": "permanent",
+            "transfer_restriction": "permanent",
+            "token_2022_risk": "permanent",
+            "age_too_old": "permanent",
+            "exit_loss": "permanent",
+            "recycled_account": "medium",
+            "fake_socials": "medium",
+            "bot_farm": "medium",
+            "wash_trading": "medium",
+            "exit_profit": "medium",
+            "shape_weak": "floating",
+            "momentum_spent": "floating",
+            "low_liquidity": "floating",
+            "age_out_of_bounds": "floating",
+            "llm_reject": "floating",
+            "low_volume": "floating",
+            "mcap_out_of_bounds": "floating",
+            "low_activity": "floating",
+            "sell_side_risk": "floating",
+            "unsupported_dex": "floating",
+            "data_unavailable": "floating",
         }
 
-        if reason_str in reasons_map:
-            expected_category, minutes = reasons_map[reason_str]
+        if reason_str in tier_map:
+            expected_category = tier_map[reason_str]
         else:
             logging.getLogger(__name__).warning(
                 "Unknown bench reason: %s, defaulting to floating", reason_str
             )
-            expected_category, minutes = ("floating", 25)
+            expected_category = "floating"
+        minutes = int(self.bench_minutes.get(expected_category, 25))
 
         if cat_str is not None:
             expected_category = cat_str
@@ -828,9 +914,9 @@ class Book:
             bankroll_usd = (
                 float(mark_arg.equity_usd) if isinstance(mark_arg, BankrollMark) else 1000.0
             )
-            bench_until = now + 1500
-            bench_reason = "exit_profit"
             bench_category = "medium"
+            bench_reason = "exit_profit"
+            bench_until = now + int(self.bench_minutes.get(bench_category, 25)) * 60
         else:
             intent_id_arg = None
 
@@ -897,7 +983,7 @@ class Book:
                             total_tokens_sold += f_usd_val / f_price_usd if f_price_usd > 0 else 0.0
 
                     if first_entry_ts is not None:
-                        holding_seconds = now - first_entry_ts
+                        holding_seconds = max(0, now - first_entry_ts)
 
                     # [[R-DUST]] check if remaining raw is not zero?
                     # Assume zeroed by caller for full liquidation.
