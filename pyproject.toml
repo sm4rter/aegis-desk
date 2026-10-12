@@ -50,3 +50,10 @@ module = [
     "aioresponses.*",
 ]
 ignore_missing_imports = true
+
+[tool.coverage.run]
+# Manual live-network harnesses drive real public APIs and cannot be unit-tested
+# offline; exclude them from the coverage floor (operational tooling, not shipped logic).
+omit = [
+    "scripts/live_smoke.py",
+]
